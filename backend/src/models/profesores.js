@@ -52,6 +52,17 @@ const Profesor = sequelize.define('Profesor', {
     ubicacion: {
         type: DataTypes.STRING,
         allowNull: true
+    },
+
+    verificado: {
+        type: DataTypes.BOOLEAN,
+        allowNull: false,
+        defaultValue: false
+    },
+
+    token_verificacion: {
+        type: DataTypes.STRING,
+        allowNull: true
     }
     
 }, {

@@ -32,6 +32,17 @@ const Estudiante = sequelize.define('Estudiante', {
     foto_url: {
         type: DataTypes.STRING,
         allowNull: true // opcional
+    },
+
+    verificado: {
+        type: DataTypes.BOOLEAN,
+        allowNull: false,
+        defaultValue: false
+    },
+
+    token_verificacion: {
+        type: DataTypes.STRING,
+        allowNull: true
     }
 }, {
     tableName: 'estudiantes', // Nombre de la tabla en la base de datos
