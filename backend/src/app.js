@@ -30,17 +30,13 @@ app.get('/', (req, res) => {
 sequelize.authenticate()
     .then(() => {
         console.log('Base de datos conectada correctamente');
-        return sequelize.sync();
-    })
-    .then(() => {
-        console.log('Tablas creadas correctamente');
 
         const PORT = process.env.PORT || 3000;
-        
-        app.listen(3000, () => {
-            console.log('Servidor corriendo en http://localhost:3000');
+
+        app.listen(PORT, () => {
+            console.log(`Servidor corriendo en http://localhost:${PORT}`);
         });
     })
     .catch((error) => {
-        console.error('Error:', error);
+        console.error('Error al conectar con la base de datos:', error);
     });
