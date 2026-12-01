@@ -41,6 +41,7 @@ useEffect(() => {
 
   const [error, setError] = useState('')
   const [mensaje, setMensaje] = useState('')
+  const [cargando, setCargando] = useState(false)
 
   const manejarCambio = (e) => {
     const { name, value } = e.target
@@ -190,22 +191,6 @@ useEffect(() => {
         setCargando(false)
     }
 }
-
-    // Compartimos los datos del estudiante con App.jsx.
-    // No enviamos la contraseña al perfil.
-    
-    localStorage.setItem('usuarioRol', 'estudiante')
-    
-    onNavegar('Mi perfil', {
-    nombre: formatearNombre(formulario.nombre),
-    apellido: formatearNombre(formulario.apellido),
-    email: formulario.email.trim().toLowerCase(),
-    materias: formulario.materias,
-    presentacion: formulario.presentacion.trim(),
-    rol: 'estudiante'
-})
-  }
-
   return (
     <div className="registro-pagina">
       <div className="registro-tarjeta registro-tarjeta-profesor">
@@ -368,6 +353,6 @@ useEffect(() => {
       </div>
     </div>
   )
-
+}
 
 export default RegistroEstudiante

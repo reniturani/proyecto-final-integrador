@@ -5,6 +5,7 @@ import {
     obtenerCarrerasPorInstitucion,
     obtenerInstitucionesPorCarrera
 } from '../services/carrerasPorInstitucion'
+import { apiFetch } from '../services/api'
 
 
 function RegistroProfesor({ onNavegar }) {
@@ -16,6 +17,7 @@ function RegistroProfesor({ onNavegar }) {
         confirmarPassword: '',
         materias: [],
         modalidad: '',
+        precio_hora: '',
         presentacion: '',
         formacion: {
             universitario: {
@@ -47,6 +49,7 @@ function RegistroProfesor({ onNavegar }) {
     const [materiasDisponibles, setMateriasDisponibles] = useState([])
     const [error, setError] = useState('')
     const [mensaje, setMensaje] = useState('')
+    const [cargando, setCargando] = useState(false)
 
     useEffect(() => {
         async function cargarMaterias() {
@@ -237,12 +240,26 @@ const carreraEncontrada = carreraBuscada
     ]
 }   
 
-    const manejarEnvio = (e) => {
+    const manejarEnvio = async (e) => {
         e.preventDefault()
         setError('')
         setMensaje('')
         if (formulario.materias.length === 0) {
             setError('Tenes que seleccionar al menos una materia para registrarte como profesor.')
+            return
+        }
+        if (formulario.password.length < 8) {
+            setError('La contraseña debe tener al menos 8 caracteres.')
+            return
+        }
+
+        if (formulario.password !== formulario.confirmarPassword) {
+            setError('Las contraseñas no coinciden.')
+            return
+        }
+
+        if (Number(formulario.precio_hora) <= 0) {
+            setError('El precio por hora debe ser mayor a cero.')
             return
         }
 
@@ -361,20 +378,34 @@ if (palabrasPresentacion.length < 5 || palabrasInvalidas.length > 0) {
         return
         }
 }
-        localStorage.setItem('usuarioRol', 'profesor')
+        setCargando(true)
 
-        onNavegar('Mi perfil', {
+try {
+    await apiFetch('/api/profesores', {
+        method: 'POST',
+        body: JSON.stringify({
             nombre: formatearNombre(formulario.nombre),
             apellido: formatearNombre(formulario.apellido),
-            email: formulario.email,
-            materias: formulario.materias,
+            email: formulario.email.trim().toLowerCase(),
+            password: formulario.password,
+            descripcion: formulario.presentacion.trim(),
+            precio_hora: Number(formulario.precio_hora),
             modalidad: formulario.modalidad,
-            presentacion: formulario.presentacion,
+            materias: formulario.materias,
             formacion: formulario.formacion,
-            tieneExperiencia: formulario.tieneExperiencia,
-            detalleExperiencia: formulario.detalleExperiencia,
-            rol: 'profesor'
+            tiene_experiencia: formulario.tieneExperiencia,
+            detalle_experiencia: formulario.detalleExperiencia.trim()
         })
+    })
+
+    setMensaje('¡Tu cuenta de profesor fue creada correctamente! Ya podés iniciar sesión.')
+
+} catch (error) {
+    setError(error.message || 'No se pudo crear la cuenta.')
+
+} finally {
+    setCargando(false)
+}
     }
 
     return (
@@ -478,6 +509,21 @@ if (palabrasPresentacion.length < 5 || palabrasInvalidas.length > 0) {
                             <option value="Mixta">Mixta</option>
                         </select>
                     </div>
+
+                <div className="registro-campo registro-campo-completo">
+                <label htmlFor="precio_hora">Precio por hora</label>
+                <input
+                    id="precio_hora"
+                    name="precio_hora"
+                    type="number"
+                    min="1"
+                    step="0.01"
+                    value={formulario.precio_hora}
+                    onChange={manejarCambio}
+                    placeholder="Ej.: 5000"
+                    required
+                />
+                </div>
 
                     <div className="registro-campo registro-campo-completo">
                         <label htmlFor="presentacion">
@@ -732,8 +778,9 @@ if (palabrasPresentacion.length < 5 || palabrasInvalidas.length > 0) {
                     <button
                         type="submit"
                         className="btn-primario registro-boton"
+                        disabled={cargando}
                     >
-                        Crear cuenta de profesor
+                        {cargando ? 'Registrando...' : 'Crear cuenta'}
                     </button>
 
                     <p className="registro-pie">
