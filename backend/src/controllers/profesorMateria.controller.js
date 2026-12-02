@@ -60,8 +60,8 @@ const obtenerMateriasDeProfesor = async (req, res) => {
         const where = buscar
             ? {
                 [Op.or]: [
-                    { nombre: { [Op.like]: `%${buscar}%` } },
-                    { descripcion: { [Op.like]: `%${buscar}%` } }
+                    { nombre: { [Op.iLike]: `%${buscar}%` } },
+                    { descripcion: { [Op.iLike]: `%${buscar}%` } }
                 ]
             }
             : {};
