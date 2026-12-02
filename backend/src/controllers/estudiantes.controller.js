@@ -91,7 +91,9 @@ const crearEstudiante = async (req, res) => {
             apellido,
             email,
             password,
-            foto_url
+            foto_url,
+            presentacion,
+            materias = []
         } = req.body;
 
         if (!nombre?.trim() || !apellido?.trim() ||
@@ -118,7 +120,9 @@ const crearEstudiante = async (req, res) => {
             apellido: apellido.trim(),
             email: email.trim(),
             password: passwordHash,
-            foto_url
+            foto_url,
+            presentacion,
+            materias
         });
 
         const respuesta = estudiante.toJSON();
@@ -154,13 +158,32 @@ const actualizarEstudiante = async (req, res) => {
             });
         }
 
-        const { nombre, apellido, email, password, foto_url } = req.body;
+        const { nombre, apellido, email, password, foto_url, presentacion, materias } = req.body;
         const cambios = {};
 
         if (nombre !== undefined) cambios.nombre = nombre.trim();
         if (apellido !== undefined) cambios.apellido = apellido.trim();
         if (email !== undefined) cambios.email = email.trim();
         if (foto_url !== undefined) cambios.foto_url = foto_url;
+        if (presentacion !== undefined) {
+    cambios.presentacion = presentacion.trim();
+    }
+
+    if (materias !== undefined) {
+        if (!Array.isArray(materias)) {
+            return res.status(400).json({
+                mensaje: 'Las materias deben enviarse como una lista'
+            });
+        }
+
+        cambios.materias = materias.map(Number);
+
+        if (cambios.materias.some(id => !Number.isInteger(id) || id <= 0)) {
+            return res.status(400).json({
+                mensaje: 'Los IDs de las materias no son válidos'
+            });
+        }
+    }
 
         if (password) {
             cambios.password = await bcrypt.hash(password, 10);

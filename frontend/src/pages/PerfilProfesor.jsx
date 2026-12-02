@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { obtenerMaterias } from "../services/materias";
+import { actualizarProfesor } from "../services/profesores";
 
 function PerfilProfesor({ perfilInicial, actualizarPerfil }) {
   const [editando, setEditando] = useState(false);
@@ -126,7 +127,7 @@ function PerfilProfesor({ perfilInicial, actualizarPerfil }) {
       },
     }));
   };
-  const guardarCambios = (e) => {
+  const guardarCambios = async (e) => {
     e.preventDefault();
     // Validar nombre y apellido
 const nombre = formulario.nombre.trim()
@@ -346,7 +347,14 @@ for (const tipo of tiposFormacion) {
         letra.toUpperCase()
     )
 
-    const nuevosDatos = {
+    const profesorId = perfilInicial?.id_profesor
+
+if (!profesorId) {
+    setMensaje('No se pudo identificar tu cuenta. Iniciá sesión nuevamente.')
+    return
+}
+
+const nuevosDatos = {
     ...perfilInicial,
     ...formulario,
     nombre: formatearNombre(formulario.nombre),
@@ -354,14 +362,29 @@ for (const tipo of tiposFormacion) {
     email: formulario.email.trim().toLowerCase()
 }
 
-setPerfil(nuevosDatos)
-setFormulario(nuevosDatos)
-actualizarPerfil(nuevosDatos)
-setEditando(false)
-setMensaje("¡Tu perfil docente se actualizó correctamente!");
+try {
+    const respuesta = await actualizarProfesor(profesorId, {
+        nombre: nuevosDatos.nombre,
+        apellido: nuevosDatos.apellido,
+        email: nuevosDatos.email,
+        descripcion: nuevosDatos.presentacion.trim(),
+        modalidad: nuevosDatos.modalidad,
+        materias: nuevosDatos.materias.map(Number)
+    })
 
-setTimeout(() => setMensaje(""), 3000);
-  };
+    setPerfil(nuevosDatos)
+    setFormulario(nuevosDatos)
+    actualizarPerfil(nuevosDatos)
+    setEditando(false)
+    setMensaje(respuesta.mensaje || '¡Tu perfil docente se actualizó correctamente!')
+
+    setTimeout(() => setMensaje(''), 3000)
+
+} catch (error) {
+    setMensaje(error.message || 'No se pudieron guardar los cambios.')
+}
+
+};
 
   const cancelarEdicion = () => {
     setFormulario({ ...perfil });

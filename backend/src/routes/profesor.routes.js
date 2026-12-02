@@ -5,7 +5,7 @@ const {
 } = require('../controllers/profesores.controller');
 
 // importamos el middleware de autenticacion
-const { verificarToken, verificarAdministrador } = require('../middlewares/auth.middleware');
+const { verificarToken, verificarAdministrador, } = require('../middlewares/auth.middleware');
 // GET (ruta para ver todos) - publica
 router.get('/', obtenerProfesores);
 

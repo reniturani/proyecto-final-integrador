@@ -10,7 +10,7 @@ const {
 } = require('../controllers/estudiantes.controller');
 
 // importamos el middleware de autenticacion
-const { verificarToken, verificarAdministrador } = require('../middlewares/auth.middleware');
+const { verificarToken, verificarAdministrador, verificarEstudiantePropioOAdministrador } = require('../middlewares/auth.middleware');
 
 // GET: obtener todos los estudiantes (publico)
 router.get('/', obtenerEstudiantes);
@@ -22,7 +22,7 @@ router.get('/:id', obtenerEstudiantePorId);
 router.post('/', crearEstudiante);
 
 // PUT: actualizar un estudiante existente (protegido)
-router.put('/:id', verificarToken, verificarAdministrador, actualizarEstudiante);
+router.put('/:id', verificarToken, verificarEstudiantePropioOAdministrador, actualizarEstudiante);
 
 // DELETE: eliminar un estudiante (protegido)
 router.delete('/:id', verificarToken, verificarAdministrador, eliminarEstudiante);

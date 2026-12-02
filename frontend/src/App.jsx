@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
+import { apiFetch } from './services/api'
 import Navbar from './components/Navbar'
 import Bienvenida from './pages/Bienvenida.jsx' 
 import Login from './pages/Login'
@@ -25,6 +26,55 @@ function App() {
   const [menuAbierto, setMenuAbierto] = useState(false)
   const [perfilActual, setPerfilActual] = useState(null)
   const [tokenRecuperacion, setTokenRecuperacion] = useState('')
+  const [perfilCargando, setPerfilCargando] = useState(false)
+
+useEffect(() => {
+  const token = localStorage.getItem('token')
+  const rol = localStorage.getItem('usuarioRol')
+  const id = localStorage.getItem('usuarioId')
+
+  if (!token || !rol || !id) return
+
+  const cargarPerfil = async () => {
+    setPerfilCargando(true)
+
+    try {
+      if (rol === 'estudiante') {
+        const perfil = await apiFetch(`/api/estudiantes/${id}`)
+
+        setPerfilActual({
+          ...perfil,
+          rol: 'estudiante',
+          materias: Array.isArray(perfil.materias)
+            ? perfil.materias
+            : [],
+          presentacion: perfil.presentacion || ''
+        })
+      }
+
+      if (rol === 'profesor') {
+        const [perfil, respuestaMaterias] = await Promise.all([
+          apiFetch(`/api/profesores/${id}`),
+          apiFetch(`/api/profesores/${id}/materias?pagina=1&limite=100`)
+        ])
+
+        setPerfilActual({
+          ...perfil,
+          rol: 'profesor',
+          presentacion: perfil.descripcion || '',
+          materias: (respuestaMaterias.materias || [])
+            .map(materia => materia.id_materia)
+        })
+      }
+    } catch (error) {
+      console.error('Error al recuperar el perfil:', error)
+    } finally {
+      setPerfilCargando(false)
+    }
+  }
+
+  cargarPerfil()
+}, [])
 
   const manejarNavegacion = (pagina, datos) => {
     if (pagina === 'Mi perfil' && datos) {

@@ -38,7 +38,29 @@ const verificarAdministrador = (req, res, next) => {
     next();
 };
 
+//Un estudiante modifique su propia cuenta.
+//Un administrador modifique cualquier cuenta.
+//Un estudiante no pueda modificar la cuenta de otra persona.
+//Un profesor no pueda modificar perfiles de estudiantes.
+const verificarEstudiantePropioOAdministrador = (req, res, next) => {
+    const esAdministrador =
+        req.usuario?.tipo === 'administrador';
+
+    const esPropioEstudiante =
+        req.usuario?.tipo === 'estudiante' &&
+        Number(req.usuario.id) === Number(req.params.id);
+
+    if (!esAdministrador && !esPropioEstudiante) {
+        return res.status(403).json({
+            mensaje: 'No tenés permisos para modificar este perfil'
+        });
+    }
+
+    next();
+};
+
 module.exports = {
     verificarToken,
-    verificarAdministrador
+    verificarAdministrador,
+    verificarEstudiantePropioOAdministrador
 };

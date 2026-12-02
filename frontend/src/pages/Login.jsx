@@ -49,12 +49,14 @@ function Login({ onNavegar }) {
                     `/api/estudiantes/${payload.id}`
                 )
 
-                onNavegar('Mi perfil', {
-                    ...perfil,
-                    rol: 'estudiante',
-                    materias: [],
-                    presentacion: ''
-                })
+            onNavegar('Mi perfil', {
+            ...perfil,
+            rol: 'estudiante',
+            materias: Array.isArray(perfil.materias)
+                ? perfil.materias
+                : [],
+            presentacion: perfil.presentacion || ''
+            })
             }
 
             if (tipo === 'profesor') {

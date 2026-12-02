@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { obtenerMaterias } from '../services/materias'
+import { actualizarEstudiante } from '../services/estudiantes'
 
 function MiPerfil({ perfilInicial, actualizarPerfil }) {
   const [editando, setEditando] = useState(false)
@@ -8,8 +9,11 @@ function MiPerfil({ perfilInicial, actualizarPerfil }) {
   const formatearNombre = (texto) => {
     return texto
         .trim()
-        .toLowerCase()
-        .replace(/\b\p{L}/gu, (letra) => letra.toUpperCase())
+        .toLocaleLowerCase('es-AR')
+        .replace(
+            /(^|[\s'-])\p{L}/gu,
+            coincidencia => coincidencia.toLocaleUpperCase('es-AR')
+        )
 }
 
   const [perfil, setPerfil] = useState(() => ({
@@ -51,7 +55,7 @@ function MiPerfil({ perfilInicial, actualizarPerfil }) {
     }))
   }
 
-  const guardarCambios = (e) => {
+  const guardarCambios = async (e) => {
     e.preventDefault()
 
     // Validar nombre y apellido
@@ -212,19 +216,44 @@ if (materiasInvalidas) {
     return
 }
     const nuevosDatos = {
-        ...formulario,
-        nombre: formatearNombre(formulario.nombre),
-        apellido: formatearNombre(formulario.apellido)
+    ...formulario,
+    nombre: formatearNombre(nombre),
+    apellido: formatearNombre(apellido),
+    email
+}
+
+const estudianteId = perfilInicial?.id_estudiante
+
+if (!estudianteId) {
+    setMensaje('No se pudo identificar tu cuenta. Iniciá sesión nuevamente.')
+    return
+}
+
+try {
+    const respuesta = await actualizarEstudiante(estudianteId, {
+    nombre: nuevosDatos.nombre,
+    apellido: nuevosDatos.apellido,
+    email: nuevosDatos.email,
+    presentacion: nuevosDatos.presentacion.trim(),
+    materias: nuevosDatos.materias.map(Number)
+})
+
+    const datosActualizados = {
+        ...nuevosDatos,
+        ...(respuesta.datos || {})
     }
 
-    setPerfil(nuevosDatos)
-    setFormulario(nuevosDatos)
-    actualizarPerfil(nuevosDatos)
+    setPerfil(datosActualizados)
+    setFormulario(datosActualizados)
+    actualizarPerfil(datosActualizados)
 
     setEditando(false)
-    setMensaje('¡Tu perfil se actualizó correctamente!')
+    setMensaje(respuesta.mensaje || '¡Perfil actualizado correctamente!')
 
-    setTimeout(() => setMensaje(''), 3000)
+} catch (error) {
+    setMensaje(error.message || 'No se pudieron guardar los cambios.')
+}
+
 }
 
   const cancelarEdicion = () => {
