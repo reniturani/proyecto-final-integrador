@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
+import { apiFetch } from './services/api'
 import Navbar from './components/Navbar'
 import Bienvenida from './pages/Bienvenida.jsx' 
 import Login from './pages/Login'
@@ -25,18 +26,121 @@ function App() {
   const [menuAbierto, setMenuAbierto] = useState(false)
   const [perfilActual, setPerfilActual] = useState(null)
   const [tokenRecuperacion, setTokenRecuperacion] = useState('')
+  const [perfilCargando, setPerfilCargando] = useState(false)
+
+useEffect(() => {
+  const token = localStorage.getItem('token')
+  const rol = localStorage.getItem('usuarioRol')
+  const id = localStorage.getItem('usuarioId')
+
+  if (!token || !rol || !id) return
+
+  const cargarPerfil = async () => {
+    setPerfilCargando(true)
+
+    try {
+      if (rol === 'estudiante') {
+        const perfil = await apiFetch(`/api/estudiantes/${id}`)
+
+        setPerfilActual({
+          ...perfil,
+          rol: 'estudiante',
+          materias: Array.isArray(perfil.materias)
+            ? perfil.materias
+            : [],
+          presentacion: perfil.presentacion || ''
+        })
+      }
+
+      if (rol === 'profesor') {
+        const [perfil, respuestaMaterias] = await Promise.all([
+          apiFetch(`/api/profesores/${id}`),
+          apiFetch(`/api/profesores/${id}/materias?pagina=1&limite=100`)
+        ])
+
+        setPerfilActual({
+          ...perfil,
+          rol: 'profesor',
+          presentacion: perfil.descripcion || '',
+          materias: (respuestaMaterias.materias || [])
+            .map(materia => materia.id_materia),
+
+          formacion: perfil.formacion || {
+            universitario: {
+              seleccionado: false,
+              titulo: '',
+              institucion: ''
+            },
+            terciario: {
+              seleccionado: false,
+              titulo: '',
+              institucion: ''
+            },
+            cursos: {
+              seleccionado: false,
+              titulo: '',
+              institucion: ''
+            }
+          },
+            tieneExperiencia: perfil.tiene_experiencia ?? null,
+            detalleExperiencia: perfil.detalle_experiencia || ''
+          })
+      }
+    } catch (error) {
+      console.error('Error al recuperar el perfil:', error)
+    } finally {
+      setPerfilCargando(false)
+    }
+  }
+
+  cargarPerfil()
+}, [])
 
   const manejarNavegacion = (pagina, datos) => {
-    if (pagina === 'Mi perfil' && datos) {
-      setPerfilActual(datos)
+  const rol = localStorage.getItem('usuarioRol')
+
+  const paginasSoloAdministrador = [
+    'Profesores',
+    'Materias',
+    'Estudiantes',
+    'Dashboard'
+  ]
+
+  // Solo el administrador puede entrar a estas secciones.
+  if (
+    paginasSoloAdministrador.includes(pagina) &&
+    rol !== 'administrador'
+  ) {
+    setPaginaActual(rol ? 'Aprender' : 'Bienvenida')
+    return
+  }
+
+  // El perfil es exclusivo de estudiantes y profesores.
+  if (pagina === 'Mi perfil') {
+    if (!rol) {
+      setPaginaActual('Login')
+      return
     }
 
-    setPaginaActual(pagina)
+    if (rol === 'administrador') {
+      setPaginaActual('Dashboard')
+      return
+    }
+
+    if (datos) {
+      setPerfilActual(datos)
+    }
   }
+
+  setPaginaActual(pagina)
+}
 
   const actualizarPerfil = (nuevosDatos) => {
     setPerfilActual(nuevosDatos)
   }
+
+  const esAdministrador =
+  localStorage.getItem('usuarioRol') === 'administrador'
 
   return (
     <div className={menuAbierto ? 'app menu-abierto' : 'app'}>
@@ -52,22 +156,23 @@ function App() {
         {paginaActual === 'Quiénes somos' && <QuienesSomos />}
         
         {paginaActual === 'Registro Profesor' && (
-  <RegistroProfesor onNavegar={manejarNavegacion} />
-)}
+          <RegistroProfesor onNavegar={manejarNavegacion} />
+        )}
 
-{paginaActual === 'Registro Estudiante' && (
-  <RegistroEstudiante onNavegar={manejarNavegacion} />
-)}
+        {paginaActual === 'Registro Estudiante' && (
+          <RegistroEstudiante onNavegar={manejarNavegacion} />
+        )}
 
         {paginaActual === 'Recuperar contraseña' && (<RecuperarPassword onNavegar={setPaginaActual} setTokenRecuperacion={setTokenRecuperacion}/>)}       
         {paginaActual === 'Restablecer contraseña' && (<RestablecerPassword onNavegar={setPaginaActual} tokenRecuperacion={tokenRecuperacion}/>)}  
         {paginaActual === 'Aprender' && (<Aprender perfilActual={perfilActual}/>)} 
         {paginaActual === 'Mi perfil' && perfilActual?.rol === 'estudiante' && (<MiPerfil perfilInicial={perfilActual} actualizarPerfil={actualizarPerfil}/>)}
         {paginaActual === 'Mi perfil' && perfilActual?.rol === 'profesor' && (<PerfilProfesor perfilInicial={perfilActual} actualizarPerfil={actualizarPerfil}/>)}    
-        {paginaActual === 'Dashboard' && <Dashboard onNavegar={manejarNavegacion} />}
-        {paginaActual === 'Profesores' && <Profesores />}
-        {paginaActual === 'Materias' && <Materias />}
-        {paginaActual === 'Estudiantes' && <Estudiantes />}
+        
+        {paginaActual === 'Dashboard' && esAdministrador && (<Dashboard onNavegar={manejarNavegacion} />)}
+        {paginaActual === 'Profesores' && esAdministrador && (<Profesores />)}
+        {paginaActual === 'Materias' && esAdministrador && (<Materias />)}
+        {paginaActual === 'Estudiantes' && esAdministrador && (<Estudiantes />)}
         <Footer onNavegar={setPaginaActual} />
       </div>
     </div>

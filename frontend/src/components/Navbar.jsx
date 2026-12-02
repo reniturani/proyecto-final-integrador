@@ -33,6 +33,7 @@ function Navbar({ onNavegar, menuAbierto, setMenuAbierto }) {
     // limpia los datos del usuario en el navegador
     localStorage.removeItem('token')
     localStorage.removeItem('usuarioRol')
+    localStorage.removeItem('usuarioId')
     
     // cierra el menu si estaba abierto y lo manda a la bienvenida
     setMenuAbierto(false)

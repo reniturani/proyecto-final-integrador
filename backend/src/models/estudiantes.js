@@ -33,6 +33,16 @@ const Estudiante = sequelize.define('Estudiante', {
         type: DataTypes.STRING,
         allowNull: true // opcional
     },
+    presentacion: {
+        type: DataTypes.TEXT,
+        allowNull: true
+    },
+
+    materias: {
+        type: DataTypes.JSONB,
+        allowNull: false,
+        defaultValue: []
+    },
 
     verificado: {
         type: DataTypes.BOOLEAN,
