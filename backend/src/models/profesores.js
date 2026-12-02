@@ -63,6 +63,21 @@ const Profesor = sequelize.define('Profesor', {
     token_verificacion: {
         type: DataTypes.STRING,
         allowNull: true
+    },
+
+    formacion: {
+        type: DataTypes.JSONB,
+        allowNull: true
+    },
+
+    tiene_experiencia: {
+        type: DataTypes.BOOLEAN,
+        allowNull: true
+    },
+
+    detalle_experiencia: {
+        type: DataTypes.TEXT,
+        allowNull: true
     }
     
 }, {

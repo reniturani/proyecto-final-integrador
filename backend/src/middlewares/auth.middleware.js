@@ -59,8 +59,26 @@ const verificarEstudiantePropioAdministrador = (req, res, next) => {
     next();
 };
 
+const verificarProfesorPropioAdministrador = (req, res, next) => {
+    const esAdministrador =
+        req.usuario?.tipo === 'administrador';
+
+    const esPropioProfesor =
+        req.usuario?.tipo === 'profesor' &&
+        Number(req.usuario.id) === Number(req.params.id);
+
+    if (!esAdministrador && !esPropioProfesor) {
+        return res.status(403).json({
+            mensaje: 'No tenés permisos para modificar este perfil'
+        });
+    }
+
+    next();
+};
+
 module.exports = {
     verificarToken,
     verificarAdministrador,
-    verificarEstudiantePropioAdministrador
+    verificarEstudiantePropioAdministrador,
+    verificarProfesorPropioAdministrador
 };
