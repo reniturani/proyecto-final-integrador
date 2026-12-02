@@ -42,7 +42,7 @@ const verificarAdministrador = (req, res, next) => {
 //Un administrador modifique cualquier cuenta.
 //Un estudiante no pueda modificar la cuenta de otra persona.
 //Un profesor no pueda modificar perfiles de estudiantes.
-const verificarEstudiantePropioOAdministrador = (req, res, next) => {
+const verificarEstudiantePropioAdministrador = (req, res, next) => {
     const esAdministrador =
         req.usuario?.tipo === 'administrador';
 
@@ -62,5 +62,5 @@ const verificarEstudiantePropioOAdministrador = (req, res, next) => {
 module.exports = {
     verificarToken,
     verificarAdministrador,
-    verificarEstudiantePropioOAdministrador
+    verificarEstudiantePropioAdministrador
 };
