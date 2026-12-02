@@ -28,14 +28,14 @@ const obtenerEstudiantes = async (req, res) => {
             : 'ASC';
 
         const where = buscar
-            ? {
-                [Op.or]: [
-                    { nombre: { [Op.like]: `%${buscar}%` } },
-                    { apellido: { [Op.like]: `%${buscar}%` } },
-                    { email: { [Op.like]: `%${buscar}%` } }
-                ]
-            }
-            : {};
+        ? {
+            [Op.or]: [
+                { nombre: { [Op.iLike]: `%${buscar}%` } },
+                { apellido: { [Op.iLike]: `%${buscar}%` } },
+                { email: { [Op.iLike]: `%${buscar}%` } }
+            ]
+        }
+        : {};
 
         const { count, rows } = await Estudiante.findAndCountAll({
             where,
