@@ -67,14 +67,35 @@ function Login({ onNavegar }) {
                     )
                 ])
 
-                onNavegar('Mi perfil', {
-                    ...perfil,
-                    rol: 'profesor',
-                    presentacion: perfil.descripcion || '',
-                    materias: (respuestaMaterias.materias || [])
-                        .map(materia => materia.id_materia)
-                })
-            }
+            onNavegar('Mi perfil', {
+            ...perfil,
+            rol: 'profesor',
+            presentacion: perfil.descripcion || '',
+            materias: (respuestaMaterias.materias || [])
+                .map(materia => materia.id_materia),
+
+            formacion: perfil.formacion || {
+                universitario: {
+                    seleccionado: false,
+                    titulo: '',
+                    institucion: ''
+                },
+                terciario: {
+                    seleccionado: false,
+                    titulo: '',
+                    institucion: ''
+                },
+                cursos: {
+                    seleccionado: false,
+                    titulo: '',
+                    institucion: ''
+                }
+            },
+
+            tieneExperiencia: perfil.tiene_experiencia ?? null,
+            detalleExperiencia: perfil.detalle_experiencia || ''
+        })
+                    }
 
         } catch (err) {
             localStorage.removeItem('token')

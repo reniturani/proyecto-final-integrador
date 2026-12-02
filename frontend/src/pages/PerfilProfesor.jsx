@@ -364,13 +364,18 @@ const nuevosDatos = {
 
 try {
     const respuesta = await actualizarProfesor(profesorId, {
-        nombre: nuevosDatos.nombre,
-        apellido: nuevosDatos.apellido,
-        email: nuevosDatos.email,
-        descripcion: nuevosDatos.presentacion.trim(),
-        modalidad: nuevosDatos.modalidad,
-        materias: nuevosDatos.materias.map(Number)
-    })
+    nombre: nuevosDatos.nombre,
+    apellido: nuevosDatos.apellido,
+    email: nuevosDatos.email,
+    descripcion: nuevosDatos.presentacion.trim(),
+    modalidad: nuevosDatos.modalidad,
+    materias: nuevosDatos.materias.map(Number),
+    formacion: nuevosDatos.formacion,
+    tiene_experiencia: nuevosDatos.tieneExperiencia,
+    detalle_experiencia: nuevosDatos.tieneExperiencia
+        ? nuevosDatos.detalleExperiencia.trim()
+        : ''
+})
 
     setPerfil(nuevosDatos)
     setFormulario(nuevosDatos)

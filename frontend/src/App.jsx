@@ -63,8 +63,28 @@ useEffect(() => {
           rol: 'profesor',
           presentacion: perfil.descripcion || '',
           materias: (respuestaMaterias.materias || [])
-            .map(materia => materia.id_materia)
-        })
+            .map(materia => materia.id_materia),
+
+          formacion: perfil.formacion || {
+            universitario: {
+              seleccionado: false,
+              titulo: '',
+              institucion: ''
+            },
+            terciario: {
+              seleccionado: false,
+              titulo: '',
+              institucion: ''
+            },
+            cursos: {
+              seleccionado: false,
+              titulo: '',
+              institucion: ''
+            }
+          },
+            tieneExperiencia: perfil.tiene_experiencia ?? null,
+            detalleExperiencia: perfil.detalle_experiencia || ''
+          })
       }
     } catch (error) {
       console.error('Error al recuperar el perfil:', error)
@@ -77,16 +97,50 @@ useEffect(() => {
 }, [])
 
   const manejarNavegacion = (pagina, datos) => {
-    if (pagina === 'Mi perfil' && datos) {
-      setPerfilActual(datos)
+  const rol = localStorage.getItem('usuarioRol')
+
+  const paginasSoloAdministrador = [
+    'Profesores',
+    'Materias',
+    'Estudiantes',
+    'Dashboard'
+  ]
+
+  // Solo el administrador puede entrar a estas secciones.
+  if (
+    paginasSoloAdministrador.includes(pagina) &&
+    rol !== 'administrador'
+  ) {
+    setPaginaActual(rol ? 'Aprender' : 'Bienvenida')
+    return
+  }
+
+  // El perfil es exclusivo de estudiantes y profesores.
+  if (pagina === 'Mi perfil') {
+    if (!rol) {
+      setPaginaActual('Login')
+      return
     }
 
-    setPaginaActual(pagina)
+    if (rol === 'administrador') {
+      setPaginaActual('Dashboard')
+      return
+    }
+
+    if (datos) {
+      setPerfilActual(datos)
+    }
   }
+
+  setPaginaActual(pagina)
+}
 
   const actualizarPerfil = (nuevosDatos) => {
     setPerfilActual(nuevosDatos)
   }
+
+  const esAdministrador =
+  localStorage.getItem('usuarioRol') === 'administrador'
 
   return (
     <div className={menuAbierto ? 'app menu-abierto' : 'app'}>
@@ -102,22 +156,23 @@ useEffect(() => {
         {paginaActual === 'Quiénes somos' && <QuienesSomos />}
         
         {paginaActual === 'Registro Profesor' && (
-  <RegistroProfesor onNavegar={manejarNavegacion} />
-)}
+          <RegistroProfesor onNavegar={manejarNavegacion} />
+        )}
 
-{paginaActual === 'Registro Estudiante' && (
-  <RegistroEstudiante onNavegar={manejarNavegacion} />
-)}
+        {paginaActual === 'Registro Estudiante' && (
+          <RegistroEstudiante onNavegar={manejarNavegacion} />
+        )}
 
         {paginaActual === 'Recuperar contraseña' && (<RecuperarPassword onNavegar={setPaginaActual} setTokenRecuperacion={setTokenRecuperacion}/>)}       
         {paginaActual === 'Restablecer contraseña' && (<RestablecerPassword onNavegar={setPaginaActual} tokenRecuperacion={tokenRecuperacion}/>)}  
         {paginaActual === 'Aprender' && (<Aprender perfilActual={perfilActual}/>)} 
         {paginaActual === 'Mi perfil' && perfilActual?.rol === 'estudiante' && (<MiPerfil perfilInicial={perfilActual} actualizarPerfil={actualizarPerfil}/>)}
         {paginaActual === 'Mi perfil' && perfilActual?.rol === 'profesor' && (<PerfilProfesor perfilInicial={perfilActual} actualizarPerfil={actualizarPerfil}/>)}    
-        {paginaActual === 'Dashboard' && <Dashboard onNavegar={manejarNavegacion} />}
-        {paginaActual === 'Profesores' && <Profesores />}
-        {paginaActual === 'Materias' && <Materias />}
-        {paginaActual === 'Estudiantes' && <Estudiantes />}
+        
+        {paginaActual === 'Dashboard' && esAdministrador && (<Dashboard onNavegar={manejarNavegacion} />)}
+        {paginaActual === 'Profesores' && esAdministrador && (<Profesores />)}
+        {paginaActual === 'Materias' && esAdministrador && (<Materias />)}
+        {paginaActual === 'Estudiantes' && esAdministrador && (<Estudiantes />)}
         <Footer onNavegar={setPaginaActual} />
       </div>
     </div>
