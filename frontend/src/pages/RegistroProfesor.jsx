@@ -5,7 +5,7 @@ import {
     obtenerCarrerasPorInstitucion,
     obtenerInstitucionesPorCarrera
 } from '../services/carrerasPorInstitucion'
-import { apiFetch } from '../services/api'
+import { crearProfesor } from '../services/profesores'
 
 
 function RegistroProfesor({ onNavegar }) {
@@ -308,7 +308,11 @@ const palabrasPresentacion =
     presentacion.match(/[a-záéíóúüñ]+/gi) || []
 
 const conectoresCortos = ['a', 'y', 'o', 'e', 'u']
-const abreviaturasPermitidas = ['sql', 'html', 'css', 'pc', 'etc']
+const abreviaturasPermitidas = [
+    'sql', 'mysql', 'html', 'css', 'js', 'ts', 'php',
+    'db', 'xml', 'http', 'https', 'jwt', 'orm', 'mvc',
+    'tdd', 'bdd', 'ux', 'ui', 'pc', 'etc'
+]
 
 const palabrasInvalidas = palabrasPresentacion.filter(palabra => {
     const palabraNormalizada = palabra.toLowerCase()
@@ -381,24 +385,57 @@ if (palabrasPresentacion.length < 5 || palabrasInvalidas.length > 0) {
         setCargando(true)
 
 try {
-    await apiFetch('/api/profesores', {
-        method: 'POST',
-        body: JSON.stringify({
-            nombre: formatearNombre(formulario.nombre),
-            apellido: formatearNombre(formulario.apellido),
-            email: formulario.email.trim().toLowerCase(),
-            password: formulario.password,
-            descripcion: formulario.presentacion.trim(),
-            precio_hora: Number(formulario.precio_hora),
-            modalidad: formulario.modalidad,
-            materias: formulario.materias,
-            formacion: formulario.formacion,
-            tiene_experiencia: formulario.tieneExperiencia,
-            detalle_experiencia: formulario.detalleExperiencia.trim()
-        })
-    })
+            await crearProfesor({
+                nombre: formatearNombre(formulario.nombre),
+                apellido: formatearNombre(formulario.apellido),
+                email: formulario.email.trim().toLowerCase(),
+                password: formulario.password,
+                descripcion: formulario.presentacion.trim(),
+                precio_hora: Number(formulario.precio_hora),
+                modalidad: formulario.modalidad,
+                materias: formulario.materias,
+                formacion: formulario.formacion,
+                tiene_experiencia: formulario.tieneExperiencia,
+                detalle_experiencia: formulario.detalleExperiencia.trim()
+            })
 
-    setMensaje('¡Tu cuenta de profesor fue creada correctamente! Ya podés iniciar sesión.')
+            setMensaje('¡Tu cuenta de profesor fue creada correctamente! Ya podés iniciar sesión.')
+            setFormulario({
+                nombre: '',
+                apellido: '',
+                email: '',
+                password: '',
+                confirmarPassword: '',
+                materias: [],
+                modalidad: '',
+                precio_hora: '',
+                presentacion: '',
+                formacion: {
+                    universitario: {
+                        seleccionado: false,
+                        titulo: '',
+                        institucion: '',
+                        carrera: ''
+                    },
+                    terciario: {
+                        seleccionado: false,
+                        titulo: '',
+                        institucion: '',
+                        carrera: ''
+                    },
+                    cursos: {
+                        seleccionado: false,
+                        titulo: '',
+                        institucion: '',
+                        carrera: ''
+                    }
+                },
+                tieneExperiencia: null,
+                detalleExperiencia: ''
+            })
+            setInstitucionesSugeridas([])
+            setCarrerasSugeridas([])
+            setTipoInstitucionActiva(null)
 
 } catch (error) {
     setError(error.message || 'No se pudo crear la cuenta.')
