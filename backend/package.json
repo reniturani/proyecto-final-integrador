@@ -8,6 +8,7 @@
     "nodemailer": "^10.0.16",
     "pg": "^8.23.1",
     "pg-hstore": "^2.3.4",
+    "resend": "^6.41.0",
     "sequelize": "^6.37.8",
     "sqlite3": "^6.0.1"
   },
