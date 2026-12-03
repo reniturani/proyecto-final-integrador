@@ -3,6 +3,8 @@ const Materia = require('../models/materias.js');
 const ProfesorMateria = require('../models/profesorMateria.js');
 const bcrypt = require('bcrypt');
 const { Op } = require('sequelize'); 
+const crypto = require('crypto');
+const { enviarCorreoVerificacion } = require('../services/email.service');
 
 // GET: obtener todos los profesores (con paginacion, busqueda por nombre, filtrado por modalidad y materia, y ordenamiento)
 const obtenerProfesores = async (req, res) => {
@@ -142,9 +144,25 @@ const crearProfesor = async (req, res) => {
         const salt = await bcrypt.genSalt(10);
         const hashedPassword = await bcrypt.hash(password, salt);
 
+        // generar token de verificación
+        const tokenVerificacion = crypto.randomBytes(32).toString('hex');
+
         // guardar en la base de datos
         const nuevoProfesor = await Profesor.create({
-            nombre, apellido, email, password: hashedPassword, descripcion, precio_hora, modalidad, ubicacion, foto_url, formacion, tiene_experiencia, detalle_experiencia
+            nombre,
+            apellido,
+            email,
+            password: hashedPassword,
+            descripcion,
+            precio_hora,
+            modalidad,
+            ubicacion,
+            foto_url,
+            formacion,
+            tiene_experiencia,
+            detalle_experiencia,
+            verificado: false,
+            token_verificacion: tokenVerificacion
         });
 
         if (materias && Array.isArray(materias) && materias.length > 0) {
@@ -154,8 +172,15 @@ const crearProfesor = async (req, res) => {
             }));
             await ProfesorMateria.bulkCreate(vinculaciones);
         }
+
+        await enviarCorreoVerificacion({
+            email: nuevoProfesor.email,
+            nombre: nuevoProfesor.nombre,
+            token: tokenVerificacion
+        });
+
         res.status(201).json({ 
-            mensaje: 'Profesor creado con éxito', 
+            mensaje: 'Profesor registrado con éxito. Revisá tu correo electrónico para verificar tu cuenta.', 
             profesor: { id_profesor: nuevoProfesor.id_profesor, nombre: nuevoProfesor.nombre, email: nuevoProfesor.email } 
         });
     } catch (error) {

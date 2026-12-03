@@ -71,6 +71,12 @@ const login = async (req, res) => {
             });
         }
 
+        if (usuario.verificado === false && usuario.token_verificacion) {
+            return res.status(403).json({
+                mensaje: 'Debés verificar tu correo electrónico antes de iniciar sesión'
+            });
+        }
+
         const id = tipo === 'estudiante'
             ? usuario.id_estudiante
             : usuario.id_profesor;
@@ -94,4 +100,45 @@ const login = async (req, res) => {
     }
 };
 
-module.exports = { login };
+const verificarCuenta = async (req, res) => {
+    try {
+        const { token } = req.body;
+
+        if (!token) {
+            return res.status(400).json({
+                mensaje: 'El token de verificación es obligatorio'
+            });
+        }
+
+        let usuario = await Profesor.findOne({
+            where: { token_verificacion: token }
+        });
+
+        if (!usuario) {
+            usuario = await Estudiante.findOne({
+                where: { token_verificacion: token }
+            });
+        }
+
+        if (!usuario) {
+            return res.status(400).json({
+                mensaje: 'El enlace de verificación no es válido o ya fue utilizado'
+            });
+        }
+
+        usuario.verificado = true;
+        usuario.token_verificacion = null;
+        await usuario.save();
+
+        return res.status(200).json({
+            mensaje: '¡Cuenta verificada con éxito! Ya podés iniciar sesión.'
+        });
+    } catch (error) {
+        console.error('Error al verificar cuenta:', error);
+        return res.status(500).json({
+            mensaje: 'Error interno del servidor'
+        });
+    }
+};
+
+module.exports = { login, verificarCuenta};
