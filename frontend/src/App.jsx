@@ -27,6 +27,36 @@ function App() {
   const [perfilActual, setPerfilActual] = useState(null)
   const [tokenRecuperacion, setTokenRecuperacion] = useState('')
   const [perfilCargando, setPerfilCargando] = useState(false)
+  const [mensajeVerificacion, setMensajeVerificacion] = useState('')
+
+useEffect(() => {
+  const params = new URLSearchParams(window.location.search)
+  const resetToken = params.get('resetToken')
+  const verifyToken = params.get('verifyToken')
+
+  if (resetToken) {
+    setTokenRecuperacion(resetToken)
+    setPaginaActual('Restablecer contraseña')
+    window.history.replaceState({}, '', window.location.pathname)
+    return
+  }
+
+  if (verifyToken) {
+    window.history.replaceState({}, '', window.location.pathname)
+    apiFetch('/api/auth/verify-email', {
+      method: 'POST',
+      body: JSON.stringify({ token: verifyToken })
+    })
+      .then((datos) => {
+        setMensajeVerificacion(datos.mensaje || '¡Cuenta verificada con éxito!')
+        setPaginaActual('Login')
+      })
+      .catch((err) => {
+        setMensajeVerificacion(err.message || 'No se pudo verificar la cuenta.')
+        setPaginaActual('Login')
+      })
+  }
+}, [])
 
 useEffect(() => {
   const token = localStorage.getItem('token')
@@ -152,7 +182,7 @@ useEffect(() => {
 
       <div className="contenido-principal">
         {paginaActual === 'Bienvenida' && <Bienvenida onNavegar={setPaginaActual} />}
-        {paginaActual === 'Login' && <Login onNavegar={manejarNavegacion} />}
+        {paginaActual === 'Login' && <Login onNavegar={manejarNavegacion} mensajeVerificacion={mensajeVerificacion} />}
         {paginaActual === 'Quiénes somos' && <QuienesSomos />}
         
         {paginaActual === 'Registro Profesor' && (

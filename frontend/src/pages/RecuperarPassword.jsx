@@ -111,6 +111,17 @@ if (tipoDemo) {
           </div>
         )}
 
+        {mensaje && !token && (
+          <button
+            type="button"
+            className="btn-primario"
+            onClick={() => onNavegar('Restablecer contraseña')}
+            style={{ marginTop: '12px' }}
+          >
+            Ya tengo mi código, continuar
+          </button>
+        )}
+      
         <div className="input-group">
           <label>Email</label>
           <input
