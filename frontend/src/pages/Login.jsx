@@ -40,7 +40,7 @@ function Login({ onNavegar }) {
             localStorage.setItem('usuarioId', String(payload.id))
 
             if (tipo === 'administrador') {
-                onNavegar('Dashboard')
+                onNavegar('Estadísticas')
                 return
             }
 

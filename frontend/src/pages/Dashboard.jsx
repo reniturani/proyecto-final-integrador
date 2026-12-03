@@ -1,8 +1,28 @@
 import { useState, useEffect } from 'react'
-
+import {
+    Chart as ChartJS,
+    CategoryScale,
+    LinearScale,
+    BarElement,
+    ArcElement,
+    Title,
+    Tooltip,
+    Legend
+} from 'chart.js'
+import { Bar, Pie } from 'react-chartjs-2'
 import { obtenerMaterias } from '../services/materias'
 import { obtenerEstudiantes } from '../services/estudiantes'
 import { obtenerProfesores as obtenerProfesoresServicio } from '../services/profesores'
+
+ChartJS.register(
+    CategoryScale,
+    LinearScale,
+    BarElement,
+    ArcElement,
+    Title,
+    Tooltip,
+    Legend
+)
 
 function Dashboard({ onNavegar }) {
     const [estadisticas, setEstadisticas] = useState({
@@ -10,12 +30,8 @@ function Dashboard({ onNavegar }) {
         totalMaterias: 0,
         totalEstudiantes: 0,
         precioPromedio: 0,
-        modalidades: {
-            Virtual: 0,
-            Presencial: 0,
-
-            Mixta: 0
-        }
+        modalidades: {},
+        profesoresPorMateria: {}
     })
     const [cargando, setCargando] = useState(true)
     const [error, setError] = useState('')
@@ -32,18 +48,34 @@ function Dashboard({ onNavegar }) {
                 ])
                 //const resProfesores = await respuestaProf.json() dejamos de usar fetch 
                 const listaProfesores = resProfesores.datos || []
+                const listaMaterias = resMaterias.datos || []
                 const totalProf = resProfesores.totalRegistros ?? listaProfesores.length
-                const totalMat = resMaterias.totalRegistros || (resMaterias.datos ? resMaterias.datos.length : 0)
+                const totalMat = resMaterias.totalRegistros || listaMaterias.length
                 const totalEst = resEstudiantes.totalRegistros || 0
 
                 let sumaPrecios = 0
                 const conteoModalidades = { Virtual: 0, Presencial: 0, Mixta: 0 }
+                const conteoMaterias = {}
+
+                listaMaterias.forEach((mat) => {
+                    conteoMaterias[mat.nombre] = 0
+                })
 
                 listaProfesores.forEach((prof) => {
                     sumaPrecios += Number(prof.precio_hora || 0)
-                    if (prof.modalidad && conteoModalidades[prof.modalidad] !== undefined) {
-                        conteoModalidades[prof.modalidad] += 1
+
+                    const modalidad = prof.modalidad === 'Híbrida' ? 'Mixta' : prof.modalidad
+                    if (modalidad && conteoModalidades[modalidad] !== undefined) {
+                        conteoModalidades[modalidad] += 1
                     }
+
+                    const materiasProf = prof.Materia || prof.Materias || prof.materias || []
+                    materiasProf.forEach((mat) => {
+                        const nombreMateria = typeof mat === 'object' ? mat.nombre : null
+                        if (nombreMateria) {
+                            conteoMaterias[nombreMateria] = (conteoMaterias[nombreMateria] || 0) + 1
+                        }
+                    })
                 })
 
                 const promedio = listaProfesores.length > 0 
@@ -55,7 +87,8 @@ function Dashboard({ onNavegar }) {
                     totalMaterias: totalMat,
                     totalEstudiantes: totalEst,
                     precioPromedio: promedio,
-                    modalidades: conteoModalidades
+                    modalidades: conteoModalidades,
+                    profesoresPorMateria: conteoMaterias
                 })
             } catch (err) {
                 console.error(err)
@@ -68,9 +101,60 @@ function Dashboard({ onNavegar }) {
         cargarDatosDashboard()
     }, [])
 
-    const calcularPorcentaje = (cantidad) => {
-        if (estadisticas.totalProfesores === 0) return 0
-        return Math.round((cantidad / estadisticas.totalProfesores) * 100)
+    const etiquetasMaterias = Object.keys(estadisticas.profesoresPorMateria)
+    const valoresMaterias = Object.values(estadisticas.profesoresPorMateria)
+
+    const datosBarrasMaterias = {
+        labels: etiquetasMaterias,
+        datasets: [
+            {
+                label: 'Cantidad de profesores',
+                data: valoresMaterias,
+                backgroundColor: '#244500',
+                borderRadius: 6
+            }
+        ]
+    }
+
+    const opcionesBarras = {
+        indexAxis: 'y',
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+            legend: { display: false }
+        },
+        scales: {
+            x: {
+                beginAtZero: true,
+                ticks: { stepSize: 1, precision: 0 }
+            }
+        }
+    }
+
+    const etiquetasModalidades = Object.keys(estadisticas.modalidades)
+    const valoresModalidades = Object.values(estadisticas.modalidades)
+
+    const datosTortaModalidad = {
+        labels: etiquetasModalidades,
+        datasets: [
+            {
+                label: 'Profesores',
+                data: valoresModalidades,
+                backgroundColor: ['#244500', '#5c7c2f', '#a3b18a', '#c97b63', '#d4a373'],
+                borderWidth: 2,
+                borderColor: '#ffffff'
+            }
+        ]
+    }
+
+    const opcionesTorta = {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+            legend: {
+                position: 'bottom'
+            }
+        }
     }
 
     return (
@@ -115,49 +199,46 @@ function Dashboard({ onNavegar }) {
                         </div>
                     </div>
 
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '24px' }}>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', gap: '24px', marginBottom: '24px' }}>
                         <div style={{ background: 'var(--color-background)', padding: '24px', borderRadius: 'var(--radius-card)', border: '1px solid var(--color-border)' }}>
-                            <h3 style={{ margin: '0 0 20px', color: 'var(--color-primary)', fontSize: '18px' }}>Distribución por Modalidad</h3>
-
-                            <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-                                {['Virtual', 'Presencial', 'Mixta'].map((mod) => {
-                                    const cantidad = estadisticas.modalidades[mod] || 0
-                                    const porcentaje = calcularPorcentaje(cantidad)
-
-                                    return (
-                                        <div key={mod}>
-                                            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '14px', fontWeight: 'bold', marginBottom: '6px' }}>
-                                                <span>{mod}</span>
-                                                <span style={{ color: 'var(--color-secondary)' }}>{cantidad} prof. ({porcentaje}%)</span>
-                                            </div>
-                                            <div style={{ width: '100%', height: '10px', background: '#e9ecef', borderRadius: '6px', overflow: 'hidden' }}>
-                                                <div style={{ width: `${porcentaje}%`, height: '100%', background: 'var(--color-primary)', transition: 'width 0.4s ease' }} />
-                                            </div>
-                                        </div>
-                                    )
-                                })}
+                            <h3 style={{ margin: '0 0 20px', color: 'var(--color-primary)', fontSize: '18px' }}>Profesores por Materia</h3>
+                            <div style={{ height: `${Math.max(280, etiquetasMaterias.length * 42)}px` }}>
+                                {etiquetasMaterias.length > 0 ? (
+                                    <Bar data={datosBarrasMaterias} options={opcionesBarras} />
+                                ) : (
+                                    <p style={{ color: 'var(--color-secondary)' }}>No hay datos de materias para mostrar.</p>
+                                )}
                             </div>
                         </div>
 
-                        <div style={{ background: 'var(--color-background)', padding: '24px', borderRadius: 'var(--radius-card)', border: '1px solid var(--color-border)', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
-                            <div>
-                                <h3 style={{ margin: '0 0 8px', color: 'var(--color-primary)', fontSize: '18px' }}>Accesos Rápidos</h3>
-                                <p style={{ margin: '0 0 20px', fontSize: '14px', color: 'var(--color-secondary)' }}>
-                                    Ingresá directamente a los paneles de administración.
-                                </p>
+                        <div style={{ background: 'var(--color-background)', padding: '24px', borderRadius: 'var(--radius-card)', border: '1px solid var(--color-border)' }}>
+                            <h3 style={{ margin: '0 0 20px', color: 'var(--color-primary)', fontSize: '18px' }}>Distribución por Modalidad</h3>
+                            <div style={{ height: '280px' }}>
+                                {etiquetasModalidades.length > 0 ? (
+                                    <Pie data={datosTortaModalidad} options={opcionesTorta} />
+                                ) : (
+                                    <p style={{ color: 'var(--color-secondary)' }}>No hay datos de modalidades para mostrar.</p>
+                                )}
                             </div>
+                        </div>
+                    </div>
 
-                            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                                <button type="button" className="btn-secundario" onClick={() => onNavegar('Profesores')} style={{ width: '100%', textAlign: 'center' }}>
-                                    Gestionar Profesores
-                                </button>
-                                <button type="button" className="btn-secundario" onClick={() => onNavegar('Materias')} style={{ width: '100%', textAlign: 'center' }}>
-                                    Gestionar Materias
-                                </button>
-                                <button type="button" className="btn-secundario" onClick={() => onNavegar('Estudiantes')} style={{ width: '100%', textAlign: 'center' }}>
-                                    Gestionar Estudiantes
-                                </button>
-                            </div>
+                    <div style={{ background: 'var(--color-background)', padding: '24px', borderRadius: 'var(--radius-card)', border: '1px solid var(--color-border)' }}>
+                        <h3 style={{ margin: '0 0 8px', color: 'var(--color-primary)', fontSize: '18px' }}>Accesos Rápidos</h3>
+                        <p style={{ margin: '0 0 20px', fontSize: '14px', color: 'var(--color-secondary)' }}>
+                            Ingresá directamente a los paneles de administración.
+                        </p>
+
+                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '12px' }}>
+                            <button type="button" className="btn-secundario" onClick={() => onNavegar('Profesores')} style={{ width: '100%', textAlign: 'center' }}>
+                                Gestionar Profesores
+                            </button>
+                            <button type="button" className="btn-secundario" onClick={() => onNavegar('Materias')} style={{ width: '100%', textAlign: 'center' }}>
+                                Gestionar Materias
+                            </button>
+                            <button type="button" className="btn-secundario" onClick={() => onNavegar('Estudiantes')} style={{ width: '100%', textAlign: 'center' }}>
+                                Gestionar Estudiantes
+                            </button>
                         </div>
                     </div>
                 </>

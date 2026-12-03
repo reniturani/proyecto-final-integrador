@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react'
 import jsPDF from 'jspdf' 
 import autoTable from 'jspdf-autotable'
+import * as XLSX from 'xlsx'
 
 import {
     obtenerProfesores as obtenerProfesoresServicio,
@@ -165,6 +166,52 @@ const exportarPDF = async () => {
     }
 }
 
+// Generar excel 
+const exportarExcel = async () => {
+    try {
+        const respuesta = await obtenerProfesoresServicio({
+            pagina: 1,
+            limite: 1000,
+            buscar: busqueda,
+            modalidad: modalidadFiltro,
+            orden: ordenarPor,
+            direccion: direccionOrden
+        })
+
+        const listaCompleta = respuesta.datos || []
+
+        if (!listaCompleta || listaCompleta.length === 0) {
+            alert('No hay profesores registrados para exportar.')
+            return
+        }
+
+        const datosExcel = listaCompleta.map(prof => ({
+            ID: prof.id_profesor || '-',
+            'Nombre Completo': `${prof.nombre || ''} ${prof.apellido || ''}`.trim() || 'Sin Nombre',
+            Email: prof.email || '-',
+            Modalidad: prof.modalidad || 'Virtual',
+            'Tarifa/Hora ($)': Number(prof.precio_hora || 0)
+        }))
+
+        const hoja = XLSX.utils.json_to_sheet(datosExcel)
+        hoja['!cols'] = [
+            { wch: 6 },  // ID
+            { wch: 24 }, // Nombre Completo
+            { wch: 30 }, // Email
+            { wch: 14 }, // Modalidad
+            { wch: 16 }  // Tarifa/hora 
+        ]
+
+        const libro = XLSX.utils.book_new()
+        XLSX.utils.book_append_sheet(libro, hoja, 'Profesores')
+
+        const fecha = new Date().toLocaleDateString('es-AR')
+        XLSX.writeFile(libro, `Profy_Profesores_${fecha.replace(/\//g, '-')}.xlsx`)
+    } catch (error) {
+        console.error('Error al generar Excel:', error)
+        alert('Hubo un problema al generar el archivo Excel.')
+    }
+}
     
     // manejo del formulario (abrir y cargar datos)
     const abrirFormularioCrear = () => {
@@ -309,6 +356,9 @@ const eliminarProfesor = async (id) => {
             <div style={{ display: 'flex', gap: '10px' }}>
                 <button onClick={exportarPDF} style={{ padding: '10px 16px', borderRadius: 'var(--radius-button)', border: '1px solid var(--color-border)', background: 'white', cursor: 'pointer', fontWeight: 'bold' }}>
                 Descargar PDF
+                </button>
+                <button onClick={exportarExcel} style={{ padding: '10px 16px', borderRadius: 'var(--radius-button)', border: '1px solid var(--color-border)', background: 'white', cursor: 'pointer', fontWeight: 'bold' }}>
+                Descargar Excel
                 </button>
                 <button onClick={abrirFormularioCrear} className="btn-primario">
                 + Nuevo Registro

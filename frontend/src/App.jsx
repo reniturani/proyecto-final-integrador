@@ -103,7 +103,7 @@ useEffect(() => {
     'Profesores',
     'Materias',
     'Estudiantes',
-    'Dashboard'
+    'Estadísticas'
   ]
 
   // Solo el administrador puede entrar a estas secciones.
@@ -123,7 +123,7 @@ useEffect(() => {
     }
 
     if (rol === 'administrador') {
-      setPaginaActual('Dashboard')
+      setPaginaActual('Estadísticas')
       return
     }
 
@@ -169,7 +169,7 @@ useEffect(() => {
         {paginaActual === 'Mi perfil' && perfilActual?.rol === 'estudiante' && (<MiPerfil perfilInicial={perfilActual} actualizarPerfil={actualizarPerfil}/>)}
         {paginaActual === 'Mi perfil' && perfilActual?.rol === 'profesor' && (<PerfilProfesor perfilInicial={perfilActual} actualizarPerfil={actualizarPerfil}/>)}    
         
-        {paginaActual === 'Dashboard' && esAdministrador && (<Dashboard onNavegar={manejarNavegacion} />)}
+        {paginaActual === 'Estadísticas' && esAdministrador && (<Dashboard onNavegar={manejarNavegacion} />)}
         {paginaActual === 'Profesores' && esAdministrador && (<Profesores />)}
         {paginaActual === 'Materias' && esAdministrador && (<Materias />)}
         {paginaActual === 'Estudiantes' && esAdministrador && (<Estudiantes />)}
