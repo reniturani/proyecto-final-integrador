@@ -554,7 +554,7 @@ try {
                     name="precio_hora"
                     type="number"
                     min="1"
-                    step="0.01"
+                    step="1"
                     value={formulario.precio_hora}
                     onChange={manejarCambio}
                     placeholder="Ej.: 5000"
