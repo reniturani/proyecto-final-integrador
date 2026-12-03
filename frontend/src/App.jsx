@@ -48,8 +48,10 @@ useEffect(() => {
       body: JSON.stringify({ token: verifyToken })
     })
       .then((datos) => {
-        setMensajeVerificacion(datos.mensaje || '¡Cuenta verificada con éxito!')
+        const msg = datos.mensaje || '¡Cuenta verificada con éxito!'
+        setMensajeVerificacion(msg)
         setPaginaActual('Login')
+        localStorage.setItem('cuentaVerificada', JSON.stringify({ mensaje: msg, ts: Date.now() }))
       })
       .catch((err) => {
         setMensajeVerificacion(err.message || 'No se pudo verificar la cuenta.')
@@ -58,14 +60,13 @@ useEffect(() => {
   }
 }, [])
 
-useEffect(() => {
-  const token = localStorage.getItem('token')
-  const rol = localStorage.getItem('usuarioRol')
-  const id = localStorage.getItem('usuarioId')
+const cargarPerfil = async () => {
+    const token = localStorage.getItem('token')
+    const rol = localStorage.getItem('usuarioRol')
+    const id = localStorage.getItem('usuarioId')
 
-  if (!token || !rol || !id) return
+    if (!token || !rol || !id) return
 
-  const cargarPerfil = async () => {
     setPerfilCargando(true)
 
     try {
@@ -112,9 +113,9 @@ useEffect(() => {
               institucion: ''
             }
           },
-            tieneExperiencia: perfil.tiene_experiencia ?? null,
-            detalleExperiencia: perfil.detalle_experiencia || ''
-          })
+          tieneExperiencia: perfil.tiene_experiencia ?? null,
+          detalleExperiencia: perfil.detalle_experiencia || ''
+        })
       }
     } catch (error) {
       console.error('Error al recuperar el perfil:', error)
@@ -123,8 +124,52 @@ useEffect(() => {
     }
   }
 
-  cargarPerfil()
-}, [])
+  useEffect(() => {
+    cargarPerfil()
+  }, [])
+
+  useEffect(() => {
+    const sincronizarPestanas = (e) => {
+      // 1. Si se verificó el mail en otra pestaña
+      if (e.key === 'cuentaVerificada' && e.newValue) {
+        try {
+          const { mensaje } = JSON.parse(e.newValue)
+          setMensajeVerificacion(mensaje)
+          if (!localStorage.getItem('token')) {
+            setPaginaActual('Login')
+          }
+        } catch {
+          // ignorar si el JSON no es válido
+        }
+        return
+      }
+
+      // 2. Si se inició o cerró sesión en otra pestaña
+      if (e.key === 'token' || e.key === 'usuarioId') {
+        setTimeout(() => {
+          const token = localStorage.getItem('token')
+          const rol = localStorage.getItem('usuarioRol')
+
+          if (!token) {
+            setPerfilActual(null)
+            setPaginaActual('Bienvenida')
+            return
+          }
+
+          setMensajeVerificacion('')
+          if (rol === 'administrador') {
+            setPaginaActual('Estadísticas')
+          } else {
+            cargarPerfil()
+            setPaginaActual('Aprender')
+          }
+        }, 50)
+      }
+    }
+
+    window.addEventListener('storage', sincronizarPestanas)
+    return () => window.removeEventListener('storage', sincronizarPestanas)
+  }, [])
 
   const manejarNavegacion = (pagina, datos) => {
   const rol = localStorage.getItem('usuarioRol')
