@@ -11,6 +11,7 @@ import {
 } from '../services/profesores'
 
 import { obtenerMaterias as obtenerMateriasServicio } from '../services/materias'
+import { apiFetch } from '../services/api'
 
     function Profesores() {
     // estados para los datos y la tabla
@@ -221,9 +222,13 @@ const exportarExcel = async () => {
         setMostrarFormulario(true)
     }
 
-    const abrirFormularioEditar = (profesor) => {
+    const abrirFormularioEditar = async (profesor) => {
         setProfesorEditando(profesor)
-        const materiasPreseleccionadas = profesor.materias || []
+        setErrorFormulario('')
+
+        const materiasIniciales = Array.isArray(profesor.materias)
+            ? profesor.materias.map((m) => Number(typeof m === 'object' ? m.id_materia : m))
+            : []
 
         setFormData({
             nombre: profesor.nombre || '',
@@ -231,13 +236,27 @@ const exportarExcel = async () => {
             email: profesor.email || '',
             password: '', 
             descripcion: profesor.descripcion || '',
-            precio_hora: profesor.precio_hora || '',
+            precio_hora: profesor.precio_hora !== '' && profesor.precio_hora != null
+                ? Math.round(Number(profesor.precio_hora))
+                : '',
             modalidad: profesor.modalidad || 'Virtual',
             ubicacion: profesor.ubicacion || '',
-            materias: materiasPreseleccionadas
+            materias: materiasIniciales
         })
-        setErrorFormulario('')
         setMostrarFormulario(true)
+
+        try {
+            const respuestaMaterias = await apiFetch(
+                `/api/profesores/${profesor.id_profesor}/materias?pagina=1&limite=100`
+            )
+            const idsMaterias = (respuestaMaterias.materias || []).map((m) => Number(m.id_materia))
+            setFormData((prev) => ({
+                ...prev,
+                materias: idsMaterias
+            }))
+        } catch (error) {
+            console.error('Error al cargar materias del profesor:', error)
+        }
     }
 
     // enviar datos al backend (POST / PUT)
@@ -480,7 +499,7 @@ const eliminarProfesor = async (id) => {
 
                 <div style={{ gridColumn: '2 / 3' }}>
                     <label style={{ display: 'block', fontSize: '13px', fontWeight: 'bold', marginBottom: '4px' }}>Tarifa por Hora ($)</label>
-                    <input type="number" step="100" min="0" value={formData.precio_hora} onChange={(e) => setFormData({...formData, precio_hora: e.target.value})} required style={{ width: '100%', padding: '10px', borderRadius: '4px', border: '1px solid #ccc', boxSizing: 'border-box' }} />
+                    <input type="number" step="1" min="0" value={formData.precio_hora} onChange={(e) => setFormData({...formData, precio_hora: e.target.value})} required style={{ width: '100%', padding: '10px', borderRadius: '4px', border: '1px solid #ccc', boxSizing: 'border-box' }} />
                 </div>
 
                 <div style={{ gridColumn: '1 / 3' }}>
@@ -495,11 +514,12 @@ const eliminarProfesor = async (id) => {
                             <label key={materia.id_materia} style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '14px', cursor: 'pointer' }}>
                                 <input 
                                     type="checkbox"
-                                    checked={formData.materias.includes(materia.id_materia)}
+                                    checked={formData.materias.map(Number).includes(Number(materia.id_materia))}
                                     onChange={(e) => {
+                                        const id = Number(materia.id_materia);
                                         const seleccionadas = e.target.checked 
-                                            ? [...formData.materias, materia.id_materia]
-                                            : formData.materias.filter(id => id !== materia.id_materia);
+                                            ? [...formData.materias.map(Number), id]
+                                            : formData.materias.map(Number).filter(m => m !== id);
                                         setFormData({ ...formData, materias: seleccionadas });
                                     }}
                                     style={{ cursor: 'pointer' }}
