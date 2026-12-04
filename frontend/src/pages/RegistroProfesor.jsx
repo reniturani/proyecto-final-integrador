@@ -86,11 +86,11 @@ function RegistroProfesor({ onNavegar }) {
             .trim()
     }
     const formatearNombre = (texto) => {
-    return texto
-        .trim()
-        .toLowerCase()
-        .replace(/\b\p{L}/gu, (letra) => letra.toUpperCase());
-};
+        return texto
+            .trim()
+            .toLowerCase()
+            .replace(/(^|[\s'-])(\p{L})/gu, (_, separador, letra) => separador + letra.toUpperCase());
+    };
 
 const validarFormacion = (texto) => {
     const valor = texto.trim();
