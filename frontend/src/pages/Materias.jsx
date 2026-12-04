@@ -1,6 +1,7 @@
-import { useState, useEffect, useCallback, useMemo  } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import jsPDF from 'jspdf'
 import autoTable from 'jspdf-autotable'
+import * as XLSX from 'xlsx'
 
 import {
     obtenerMaterias as obtenerMateriasServicio,
@@ -31,74 +32,52 @@ function Materias() {
     })
 
     // estados adicionales para manejar los datos localmente
-    const [todasLasMaterias, setTodasLasMaterias] = useState([])
+    const [materias, setMaterias] = useState([])
+    const [totalRegistros, setTotalRegistros] = useState(0)
+
     const obtenerMaterias = useCallback(async () => {
         setCargando(true)
 
         try {
             const respuesta = await obtenerMateriasServicio({
-                pagina: 1,
-                limite: 100
+                pagina: paginaActual,
+                limite,
+                buscar: busqueda,
+                orden: ordenarPor,
+                direccion: direccionOrden
             })
 
-            setTodasLasMaterias(respuesta.datos || [])
+            setMaterias(respuesta.datos || [])
+            setTotalRegistros(respuesta.totalRegistros || 0)
         } catch (error) {
             console.error('Error al cargar materias:', error)
-            setTodasLasMaterias([])
+            setMaterias([])
+            setTotalRegistros(0)
         } finally {
             setCargando(false)
         }
-    }, [])
+    }, [paginaActual, limite, busqueda, ordenarPor, direccionOrden])
 
     useEffect(() => {
         const timer = setTimeout(() => {
             obtenerMaterias()
-        }, 0)
+        }, 300)
         return () => clearTimeout(timer)
     }, [obtenerMaterias])
 
-    // filtra tildes, ordena alfabeticamente y pagina la tabla
-    const { materiasFiltradas, totalRegistros, materias } = useMemo(() => {
-        let resultado = [...todasLasMaterias]
-
-        const normalizar = (texto) => {
-            if (!texto) return '';
-            return texto.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-        }
-
-        if (busqueda) {
-            const termino = normalizar(busqueda)
-            resultado = resultado.filter(mat => 
-                normalizar(mat.nombre).includes(termino) || 
-                normalizar(mat.descripcion).includes(termino)
-            )
-        }
-
-        resultado.sort((a, b) => {
-            let valA = a[ordenarPor]
-            let valB = b[ordenarPor]
-            
-            if (typeof valA === 'string') valA = normalizar(valA)
-            if (typeof valB === 'string') valB = normalizar(valB)
-
-            if (valA < valB) return direccionOrden === 'ASC' ? -1 : 1
-            if (valA > valB) return direccionOrden === 'ASC' ? 1 : -1
-            return 0
-        })
-
-        const indiceInicio = (paginaActual - 1) * limite
-        const indiceFin = indiceInicio + limite
-
-        return {
-            materiasFiltradas: resultado,
-            totalRegistros: resultado.length,
-            materias: resultado.slice(indiceInicio, indiceFin)
-        }
-    }, [todasLasMaterias, busqueda, paginaActual, limite, ordenarPor, direccionOrden])
-
     // generar PDF profesional
-    const exportarPDF = () => {
+    const exportarPDF = async () => {
         try {
+            const respuesta = await obtenerMateriasServicio({
+                pagina: 1,
+                limite: 1000,
+                buscar: busqueda,
+                orden: ordenarPor,
+                direccion: direccionOrden
+            })
+
+            const listaCompleta = respuesta.datos || []
+
             const doc = new jsPDF()
             
             doc.setFontSize(18)
@@ -110,14 +89,14 @@ function Materias() {
             const fecha = new Date().toLocaleDateString('es-AR')
             doc.text(`Generado el: ${fecha}`, 14, 30)
 
-            if (!materiasFiltradas || materiasFiltradas.length === 0) {
+            if (!listaCompleta || listaCompleta.length === 0) {
                 doc.text('No hay materias registradas para exportar.', 14, 45)
                 doc.save('Profy_Listado_Materias.pdf')
                 return
             }
 
             const columnas = ["ID", "Nombre de la Materia", "Descripción"]
-            const filas = materiasFiltradas.map(mat => [
+            const filas = listaCompleta.map(mat => [
                 mat.id_materia || '-',
                 mat.nombre || 'Sin Nombre',
                 mat.descripcion || 'Sin descripción'
@@ -137,6 +116,48 @@ function Materias() {
         } catch (error) {
             console.error('Error al generar PDF:', error)
             alert('Hubo un problema al generar el archivo PDF.')
+        }
+    }
+
+// generar excel profesional
+const exportarExcel = async () => {
+        try {
+            const respuesta = await obtenerMateriasServicio({
+                pagina: 1,
+                limite: 1000,
+                buscar: busqueda,
+                orden: ordenarPor,
+                direccion: direccionOrden
+            })
+
+            const listaCompleta = respuesta.datos || []
+
+            if (!listaCompleta || listaCompleta.length === 0) {
+                alert('No hay materias registradas para exportar.')
+                return
+            }
+
+            const datosExcel = listaCompleta.map(mat => ({
+                ID: mat.id_materia || '-',
+                'Nombre de la Materia': mat.nombre || 'Sin Nombre',
+                'Descripción': mat.descripcion || 'Sin descripción'
+            }))
+
+            const hoja = XLSX.utils.json_to_sheet(datosExcel)
+            hoja['!cols'] = [
+                { wch: 6 },  // ID
+                { wch: 28 }, // Nombre de la materia
+                { wch: 55 }  // Descripcion
+            ]
+
+            const libro = XLSX.utils.book_new()
+            XLSX.utils.book_append_sheet(libro, hoja, 'Materias')
+
+            const fecha = new Date().toLocaleDateString('es-AR')
+            XLSX.writeFile(libro, `Profy_Materias_${fecha.replace(/\//g, '-')}.xlsx`)
+        } catch (error) {
+            console.error('Error al generar Excel:', error)
+            alert('Hubo un problema al generar el archivo Excel.')
         }
     }
 
@@ -262,6 +283,9 @@ function Materias() {
                     <div style={{ display: 'flex', gap: '10px' }}>
                         <button onClick={exportarPDF} style={{ padding: '10px 16px', borderRadius: 'var(--radius-button)', border: '1px solid var(--color-border)', background: 'white', cursor: 'pointer', fontWeight: 'bold' }}>
                             Descargar PDF
+                        </button>
+                        <button onClick={exportarExcel} style={{ padding: '10px 16px', borderRadius: 'var(--radius-button)', border: '1px solid var(--color-border)', background: 'white', cursor: 'pointer', fontWeight: 'bold' }}>
+                            Descargar Excel
                         </button>
                         <button onClick={abrirFormularioCrear} className="btn-primario">
                             + Nuevo Registro

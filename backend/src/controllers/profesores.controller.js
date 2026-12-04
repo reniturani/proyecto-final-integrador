@@ -3,6 +3,8 @@ const Materia = require('../models/materias.js');
 const ProfesorMateria = require('../models/profesorMateria.js');
 const bcrypt = require('bcrypt');
 const { Op } = require('sequelize'); 
+const crypto = require('crypto');
+const { enviarCorreoVerificacion } = require('../services/email.service');
 
 // GET: obtener todos los profesores (con paginacion, busqueda por nombre, filtrado por modalidad y materia, y ordenamiento)
 const obtenerProfesores = async (req, res) => {
@@ -34,19 +36,17 @@ const obtenerProfesores = async (req, res) => {
         // Búsqueda inteligente por nombre y/o apellido
         if (nombre) {
             const termino = nombre.trim();
-            
+
             if (termino.includes(' ')) {
-                // si escribieron con espacio..
                 const partes = termino.split(' ');
                 whereCondition[Op.and] = [
-                    { nombre: { [Op.like]: `%${partes[0]}%` } },
-                    { apellido: { [Op.like]: `%${partes[1]}%` } }
+                    { nombre: { [Op.iLike]: `%${partes[0]}%` } },
+                    { apellido: { [Op.iLike]: `%${partes[1]}%` } }
                 ];
             } else {
-                // si buscaron una sola palabra..
                 whereCondition[Op.or] = [
-                    { nombre: { [Op.like]: `%${termino}%` } },
-                    { apellido: { [Op.like]: `%${termino}%` } }
+                    { nombre: { [Op.iLike]: `%${termino}%` } },
+                    { apellido: { [Op.iLike]: `%${termino}%` } }
                 ];
             }
         }
@@ -128,7 +128,7 @@ const obtenerProfesorPorId = async (req, res) => {
 // POST: crear un nuevo profesor
 const crearProfesor = async (req, res) => {
     try {
-        const { nombre, apellido, email, password, descripcion, precio_hora, modalidad, ubicacion, foto_url, materias } = req.body;
+        const { nombre, apellido, email, password, descripcion, precio_hora, modalidad, ubicacion, foto_url, materias, formacion, tiene_experiencia, detalle_experiencia } = req.body;
 
         // validacion basica
         if (!nombre || !apellido || !email || !password || !descripcion || !precio_hora || !modalidad) {
@@ -144,9 +144,25 @@ const crearProfesor = async (req, res) => {
         const salt = await bcrypt.genSalt(10);
         const hashedPassword = await bcrypt.hash(password, salt);
 
+        // generar token de verificación
+        const tokenVerificacion = crypto.randomBytes(32).toString('hex');
+
         // guardar en la base de datos
         const nuevoProfesor = await Profesor.create({
-            nombre, apellido, email, password: hashedPassword, descripcion, precio_hora, modalidad, ubicacion, foto_url
+            nombre,
+            apellido,
+            email,
+            password: hashedPassword,
+            descripcion,
+            precio_hora,
+            modalidad,
+            ubicacion,
+            foto_url,
+            formacion,
+            tiene_experiencia,
+            detalle_experiencia,
+            verificado: false,
+            token_verificacion: tokenVerificacion
         });
 
         if (materias && Array.isArray(materias) && materias.length > 0) {
@@ -156,8 +172,15 @@ const crearProfesor = async (req, res) => {
             }));
             await ProfesorMateria.bulkCreate(vinculaciones);
         }
+
+        await enviarCorreoVerificacion({
+            email: nuevoProfesor.email,
+            nombre: nuevoProfesor.nombre,
+            token: tokenVerificacion
+        });
+
         res.status(201).json({ 
-            mensaje: 'Profesor creado con éxito', 
+            mensaje: 'Profesor registrado con éxito. Revisá tu correo electrónico para verificar tu cuenta.', 
             profesor: { id_profesor: nuevoProfesor.id_profesor, nombre: nuevoProfesor.nombre, email: nuevoProfesor.email } 
         });
     } catch (error) {
@@ -173,7 +196,7 @@ const crearProfesor = async (req, res) => {
 const actualizarProfesor = async (req, res) => {
     try {
         const { id } = req.params;
-        const { nombre, apellido, email, password, descripcion, precio_hora, modalidad, ubicacion, foto_url, materias } = req.body;
+        const { nombre, apellido, email, password, descripcion, precio_hora, modalidad, ubicacion, foto_url, materias, formacion, tiene_experiencia, detalle_experiencia } = req.body;
         
         // validacion: si ingresan un precio, que no sea negativo
         if (precio_hora !== undefined && precio_hora < 0) {
@@ -202,7 +225,10 @@ const actualizarProfesor = async (req, res) => {
             precio_hora: precio_hora || profesor.precio_hora,
             modalidad: modalidad || profesor.modalidad,
             ubicacion: ubicacion || profesor.ubicacion,
-            foto_url: foto_url || profesor.foto_url
+            foto_url: foto_url || profesor.foto_url,
+            formacion: formacion !== undefined ? formacion : profesor.formacion,
+            tiene_experiencia: tiene_experiencia !== undefined ? tiene_experiencia : profesor.tiene_experiencia,
+            detalle_experiencia: detalle_experiencia !== undefined ? detalle_experiencia : profesor.detalle_experiencia
         });
         
         if (materias && Array.isArray(materias)) {
@@ -219,6 +245,9 @@ const actualizarProfesor = async (req, res) => {
         res.status(200).json({ mensaje: 'Profesor actualizado correctamente' });
     } catch (error) {
         console.error('Error al actualizar profesor:', error);
+        if (error.name === 'SequelizeUniqueConstraintError') {
+            return res.status(409).json({ mensaje: 'El email ya está registrado' });
+        }
         res.status(500).json({ mensaje: 'Error interno al actualizar el profesor' });
     }
 };

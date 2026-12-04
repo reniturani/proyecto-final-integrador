@@ -37,7 +37,7 @@ function PerfilProfesor({ perfilInicial, actualizarPerfil }) {
           .filter((id) => Number.isFinite(id) && id > 0),
 
     modalidad: perfilInicial?.modalidad || "",
-    presentacion: perfilInicial?.presentacion || "",
+    presentacion: perfilInicial?.presentacion || perfilInicial?.descripcion || "",
 
     formacion: perfilInicial?.formacion || {
       universitario: {
@@ -167,7 +167,7 @@ if (!validarNombre(nombre) || !validarNombre(apellido)) {
 const email = formulario.email.trim().toLowerCase()
 
 if (
-    perfilInicial?.id_profesor === 13 &&
+    perfilInicial?.email === 'profesor.prueba@profy.com' &&
     email !== 'profesor.prueba@profy.com'
 ) {
     setMensaje('El correo de la cuenta de demostración no se puede modificar.')
@@ -222,7 +222,11 @@ const palabrasPresentacion =
     presentacion.match(/[a-záéíóúüñ]+/gi) || []
 
 const conectoresCortos = ['a', 'y', 'o', 'e', 'u']
-const abreviaturasPermitidas = ['sql', 'html', 'css', 'pc', 'etc']
+const abreviaturasPermitidas = [
+    'sql', 'mysql', 'html', 'css', 'js', 'ts', 'php',
+    'db', 'xml', 'http', 'https', 'jwt', 'orm', 'mvc',
+    'tdd', 'bdd', 'ux', 'ui', 'pc', 'etc'
+]
 
 const palabrasInvalidas = palabrasPresentacion.filter(palabra => {
     const palabraNormalizada = palabra.toLowerCase()
@@ -343,9 +347,9 @@ for (const tipo of tiposFormacion) {
     }
 
     const formatearNombre = (texto) =>
-    texto.trim().toLowerCase().replace(/\b\p{L}/gu, letra =>
-        letra.toUpperCase()
-    )
+        texto.trim().toLowerCase().replace(/(^|[\s'-])(\p{L})/gu, (_, separador, letra) =>
+            separador + letra.toUpperCase()
+        )
 
     const profesorId = perfilInicial?.id_profesor
 
@@ -486,7 +490,7 @@ try {
                   type="email"
                   value={formulario.email}
                   onChange={manejarCambio}
-                  disabled={!editando || perfilInicial?.id_profesor === 13 }
+                  disabled={!editando || perfilInicial?.email === 'profesor.prueba@profy.com'}
                   required
                 />
               </div>
@@ -572,7 +576,12 @@ try {
                   placeholder="Contanos sobre tu forma de enseñar."
                   required
                 />
-              </div>
+              {editando && (
+              <small>
+                {formulario.presentacion.trim().length} / 500 caracteres (mínimo 30)
+              </small>
+            )}
+          </div>
 
               <div className="registro-campo perfil-campo-completo">
                 <h3>Formación académica</h3>
@@ -782,11 +791,6 @@ try {
             )}
           </form>
         </section>
-
-        <p className="perfil-nota">
-          Los datos son temporales: por ahora, los cambios no se guardan
-          permanentemente ni están asociados a una cuenta real.
-        </p>
       </div>
     </div>
   );

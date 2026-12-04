@@ -3,6 +3,7 @@ const crypto = require('crypto')
 const bcrypt = require('bcrypt')
 
 const { Estudiante, Profesor, PasswordReset } = require('../models')
+const { enviarCorreoRecuperacion } = require('../services/email.service')
 
 // Solicitar recuperación de contraseña
 const solicitarRecuperacion = async (req, res) => {
@@ -57,6 +58,16 @@ const solicitarRecuperacion = async (req, res) => {
             tipo_usuario: tipoUsuario,
             token_hash: tokenHash,
             expiracion
+        })
+
+        await enviarCorreoRecuperacion({
+            email: usuario.email,
+            nombre: usuario.nombre,
+            token
+        })
+
+        return res.status(200).json({
+            mensaje: 'Te enviamos un correo con el enlace y código para restablecer tu contraseña.'
         })
 
         // Token visible solamente durante el desarrollo

@@ -27,15 +27,46 @@ function App() {
   const [perfilActual, setPerfilActual] = useState(null)
   const [tokenRecuperacion, setTokenRecuperacion] = useState('')
   const [perfilCargando, setPerfilCargando] = useState(false)
+  const [mensajeVerificacion, setMensajeVerificacion] = useState('')
 
 useEffect(() => {
-  const token = localStorage.getItem('token')
-  const rol = localStorage.getItem('usuarioRol')
-  const id = localStorage.getItem('usuarioId')
+  const params = new URLSearchParams(window.location.search)
+  const resetToken = params.get('resetToken')
+  const verifyToken = params.get('verifyToken')
 
-  if (!token || !rol || !id) return
+  if (resetToken) {
+    setTokenRecuperacion(resetToken)
+    setPaginaActual('Restablecer contraseña')
+    window.history.replaceState({}, '', window.location.pathname)
+    return
+  }
 
-  const cargarPerfil = async () => {
+  if (verifyToken) {
+    window.history.replaceState({}, '', window.location.pathname)
+    apiFetch('/api/auth/verify-email', {
+      method: 'POST',
+      body: JSON.stringify({ token: verifyToken })
+    })
+      .then((datos) => {
+        const msg = datos.mensaje || '¡Cuenta verificada con éxito!'
+        setMensajeVerificacion(msg)
+        setPaginaActual('Login')
+        localStorage.setItem('cuentaVerificada', JSON.stringify({ mensaje: msg, ts: Date.now() }))
+      })
+      .catch((err) => {
+        setMensajeVerificacion(err.message || 'No se pudo verificar la cuenta.')
+        setPaginaActual('Login')
+      })
+  }
+}, [])
+
+const cargarPerfil = async () => {
+    const token = localStorage.getItem('token')
+    const rol = localStorage.getItem('usuarioRol')
+    const id = localStorage.getItem('usuarioId')
+
+    if (!token || !rol || !id) return
+
     setPerfilCargando(true)
 
     try {
@@ -82,9 +113,9 @@ useEffect(() => {
               institucion: ''
             }
           },
-            tieneExperiencia: perfil.tiene_experiencia ?? null,
-            detalleExperiencia: perfil.detalle_experiencia || ''
-          })
+          tieneExperiencia: perfil.tiene_experiencia ?? null,
+          detalleExperiencia: perfil.detalle_experiencia || ''
+        })
       }
     } catch (error) {
       console.error('Error al recuperar el perfil:', error)
@@ -93,8 +124,52 @@ useEffect(() => {
     }
   }
 
-  cargarPerfil()
-}, [])
+  useEffect(() => {
+    cargarPerfil()
+  }, [])
+
+  useEffect(() => {
+    const sincronizarPestanas = (e) => {
+      // 1. Si se verificó el mail en otra pestaña
+      if (e.key === 'cuentaVerificada' && e.newValue) {
+        try {
+          const { mensaje } = JSON.parse(e.newValue)
+          setMensajeVerificacion(mensaje)
+          if (!localStorage.getItem('token')) {
+            setPaginaActual('Login')
+          }
+        } catch {
+          // ignorar si el JSON no es válido
+        }
+        return
+      }
+
+      // 2. Si se inició o cerró sesión en otra pestaña
+      if (e.key === 'token' || e.key === 'usuarioId') {
+        setTimeout(() => {
+          const token = localStorage.getItem('token')
+          const rol = localStorage.getItem('usuarioRol')
+
+          if (!token) {
+            setPerfilActual(null)
+            setPaginaActual('Bienvenida')
+            return
+          }
+
+          setMensajeVerificacion('')
+          if (rol === 'administrador') {
+            setPaginaActual('Estadísticas')
+          } else {
+            cargarPerfil()
+            setPaginaActual('Aprender')
+          }
+        }, 50)
+      }
+    }
+
+    window.addEventListener('storage', sincronizarPestanas)
+    return () => window.removeEventListener('storage', sincronizarPestanas)
+  }, [])
 
   const manejarNavegacion = (pagina, datos) => {
   const rol = localStorage.getItem('usuarioRol')
@@ -103,7 +178,7 @@ useEffect(() => {
     'Profesores',
     'Materias',
     'Estudiantes',
-    'Dashboard'
+    'Estadísticas'
   ]
 
   // Solo el administrador puede entrar a estas secciones.
@@ -123,7 +198,7 @@ useEffect(() => {
     }
 
     if (rol === 'administrador') {
-      setPaginaActual('Dashboard')
+      setPaginaActual('Estadísticas')
       return
     }
 
@@ -152,7 +227,7 @@ useEffect(() => {
 
       <div className="contenido-principal">
         {paginaActual === 'Bienvenida' && <Bienvenida onNavegar={setPaginaActual} />}
-        {paginaActual === 'Login' && <Login onNavegar={manejarNavegacion} />}
+        {paginaActual === 'Login' && <Login onNavegar={manejarNavegacion} mensajeVerificacion={mensajeVerificacion} />}
         {paginaActual === 'Quiénes somos' && <QuienesSomos />}
         
         {paginaActual === 'Registro Profesor' && (
@@ -169,7 +244,7 @@ useEffect(() => {
         {paginaActual === 'Mi perfil' && perfilActual?.rol === 'estudiante' && (<MiPerfil perfilInicial={perfilActual} actualizarPerfil={actualizarPerfil}/>)}
         {paginaActual === 'Mi perfil' && perfilActual?.rol === 'profesor' && (<PerfilProfesor perfilInicial={perfilActual} actualizarPerfil={actualizarPerfil}/>)}    
         
-        {paginaActual === 'Dashboard' && esAdministrador && (<Dashboard onNavegar={manejarNavegacion} />)}
+        {paginaActual === 'Estadísticas' && esAdministrador && (<Dashboard onNavegar={manejarNavegacion} />)}
         {paginaActual === 'Profesores' && esAdministrador && (<Profesores />)}
         {paginaActual === 'Materias' && esAdministrador && (<Materias />)}
         {paginaActual === 'Estudiantes' && esAdministrador && (<Estudiantes />)}

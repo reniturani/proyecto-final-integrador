@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { apiFetch } from '../services/api'
 
-function Login({ onNavegar }) {
+function Login({ onNavegar, mensajeVerificacion }) {
     const [email, setEmail] = useState('')
     const [password, setPassword] = useState('')
     const [mostrarPassword, setMostrarPassword] = useState(false)
@@ -40,7 +40,7 @@ function Login({ onNavegar }) {
             localStorage.setItem('usuarioId', String(payload.id))
 
             if (tipo === 'administrador') {
-                onNavegar('Dashboard')
+                onNavegar('Estadísticas')
                 return
             }
 
@@ -115,6 +115,17 @@ function Login({ onNavegar }) {
             </h1>
 
             <form className="formulario" onSubmit={handleSubmit}>
+                {mensajeVerificacion && (
+                <div style={{
+                    color: 'green',
+                    background: '#e9f7e9',
+                    padding: '10px',
+                    borderRadius: '6px',
+                    fontSize: '14px'
+                }}>
+                    {mensajeVerificacion}
+                </div>
+            )}
                 {error && (
                     <div style={{
                         color: 'var(--color-terracotta)',
