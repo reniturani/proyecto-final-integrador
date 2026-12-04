@@ -347,9 +347,9 @@ for (const tipo of tiposFormacion) {
     }
 
     const formatearNombre = (texto) =>
-    texto.trim().toLowerCase().replace(/\b\p{L}/gu, letra =>
-        letra.toUpperCase()
-    )
+        texto.trim().toLowerCase().replace(/(^|[\s'-])(\p{L})/gu, (_, separador, letra) =>
+            separador + letra.toUpperCase()
+        )
 
     const profesorId = perfilInicial?.id_profesor
 

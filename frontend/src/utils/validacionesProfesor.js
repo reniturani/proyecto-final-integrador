@@ -9,10 +9,10 @@ export const normalizarTexto = (texto) => {
 
     export const formatearNombre = (texto) => {
     return texto
-        .trim()
-        .toLowerCase()
-        .replace(/\b\p{L}/gu, (letra) => letra.toUpperCase())
-    }
+    .trim()
+    .toLowerCase()
+    .replace(/(^|[\s'-])(\p{L})/gu, (_, separador, letra) => separador + letra.toUpperCase())
+}
 
     export const obtenerIniciales = (nombre = '', apellido = '') => {
     return `${nombre.trim().charAt(0)}${apellido.trim().charAt(0)}`.toUpperCase()

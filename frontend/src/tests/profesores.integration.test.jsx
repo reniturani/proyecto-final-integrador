@@ -29,13 +29,15 @@ vi.mock('../services/materias', () => ({
     }))
 
     vi.mock('jspdf', () => ({
-    default: vi.fn().mockImplementation(() => ({
+    default: vi.fn().mockImplementation(function () {
+        return {
         setFontSize: vi.fn(),
         setTextColor: vi.fn(),
         text: vi.fn(),
         save: vi.fn(),
-    })),
-    }))
+        }
+    }),
+}))
 
     vi.mock('jspdf-autotable', () => ({
     default: (...args) => mockAutoTable(...args),
