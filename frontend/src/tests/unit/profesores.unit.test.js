@@ -14,12 +14,12 @@ import {
     validarFormacionesDuplicadas,
     mapearFilasProfesoresPDF,
     mapearFilasProfesoresExcel,
-    } from '../utils/validacionesProfesor'
-    import { obtenerInstituciones } from '../services/instituciones'
+    } from '../../utils/validacionesProfesor'
+    import { obtenerInstituciones } from '../../services/instituciones'
     import {
     obtenerCarrerasPorInstitucion,
     obtenerInstitucionesPorCarrera,
-    } from '../services/carrerasPorInstitucion'
+    } from '../../services/carrerasPorInstitucion'
 
     describe('Entidad Profesores - Tests Unitarios', () => {
     describe('Validaciones de datos personales', () => {

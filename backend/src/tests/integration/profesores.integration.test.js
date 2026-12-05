@@ -8,15 +8,15 @@ const jwt = require('jsonwebtoken');
 process.env.JWT_SECRET = 'test_secret_profy';
 process.env.DATABASE_URL = process.env.DATABASE_URL || 'postgres://user:pass@localhost:5432/profy_test';
 
-const emailService = require('../services/email.service');
+const emailService = require('../../services/email.service');
 const enviarCorreoMock = vi
     .spyOn(emailService, 'enviarCorreoVerificacion')
     .mockResolvedValue({ messageId: 'mock-id' });
 
-const app = require('../app');
-const Profesor = require('../models/profesores');
-const Materia = require('../models/materias');
-const ProfesorMateria = require('../models/profesorMateria');
+const app = require('../../app');
+const Profesor = require('../../models/profesores');
+const Materia = require('../../models/materias');
+const ProfesorMateria = require('../../models/profesorMateria');
 
 const generarToken = (payload) => jwt.sign(payload, process.env.JWT_SECRET, { expiresIn: '1h' });
 

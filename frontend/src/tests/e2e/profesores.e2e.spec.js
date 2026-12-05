@@ -116,6 +116,9 @@ const pool = new Pool({
         page.getByText('¡Cuenta verificada con éxito! Ya podés iniciar sesión.')
         ).toBeVisible()
 
+        // Quitar el token de la URL sin recargar la página.
+        await page.evaluate(() => window.history.replaceState({}, '', '/'))
+
         await page.locator('select').selectOption('profesor')
         await page.locator('input[type="email"]').fill(emailProfesor)
         await page.locator('input[type="password"]').fill(passwordProfesor)

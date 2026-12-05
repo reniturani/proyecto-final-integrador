@@ -1,6 +1,13 @@
 import { useState, useEffect } from 'react'
 import { obtenerMaterias } from '../services/materias'
 import { crearEstudiante } from '../services/estudiantes'
+import {
+    validarNombre,
+    validarPresentacionEstudiante,
+    validarPasswordRegistro,
+    formatearNombre
+} from '../utils/validacionesEstudiantes'
+
 
 function RegistroEstudiante({ onNavegar }) {
   const [formulario, setFormulario] = useState({
@@ -12,12 +19,6 @@ function RegistroEstudiante({ onNavegar }) {
     materias:[],
     presentacion: '',
   })
-  const formatearNombre = (texto) => {
-  return texto
-    .trim()
-    .toLowerCase()
-    .replace(/\b\p{L}/gu, (letra) => letra.toUpperCase())
-}
   
 
   const [materiasDisponibles, setMateriasDisponibles] = useState([])
@@ -60,104 +61,27 @@ useEffect(() => {
     const nombre = formulario.nombre.trim()
     const apellido = formulario.apellido.trim()
 
-    const validarNombre = (texto) => {
-        const valor = texto.trim()
-        const compacto = valor.replace(/[\s'-]/g, '').toLowerCase()
-
-        const datosInvalidos = [
-            'aa', 'abc', 'asdf', 'qwerty',
-            'test', 'nombre', 'apellido', 'usuario', 'admin'
-        ]
-
-        return (
-            valor.length >= 2 &&
-            valor.length <= 40 &&
-            /^[\p{L}]+(?:[ '-][\p{L}]+)*$/u.test(valor) &&
-            !datosInvalidos.includes(compacto) &&
-            !/(.)\1{2,}/i.test(compacto)
-        )
-    }
-
     if (!validarNombre(nombre) || !validarNombre(apellido)) {
-        setError('El nombre y apellido no son válidos.')
+    setError('El nombre y apellido no son válidos.')
+    return
+}
+
+      const errorPresentacion = validarPresentacionEstudiante(
+      formulario.presentacion
+    )
+
+    if (errorPresentacion) {
+        setError(errorPresentacion)
         return
     }
+  
+      const errorPassword = validarPasswordRegistro(
+        formulario.password,
+        formulario.confirmarPassword
+    )
 
-    if (formulario.materias.length === 0) {
-        setError('Tenés que seleccionar al menos una materia.')
-        return
-    }
-
-    const presentacion = formulario.presentacion.trim()
-
-    const textoPresentacion = presentacion.toLowerCase()
-
-    const expresionesProfesor = [
-        'soy profesor', 'soy profesora', 'soy docente',
-        'soy tutor', 'soy tutora', 'doy clases',
-        'dicto clases', 'enseño', 'mi metodología de enseñanza',
-        'mi experiencia docente', 'experiencia como profesor',
-        'experiencia como profesora', 'mis alumnos', 'mis estudiantes'
-    ]
-
-    if (expresionesProfesor.some(expresion =>
-        textoPresentacion.includes(expresion)
-    )) {
-        setError('La presentación debe describir tu perfil como estudiante.')
-        return
-    }
-
-    if (presentacion.length < 30 || presentacion.length > 500) {
-        setError('La presentación debe tener entre 30 y 500 caracteres.')
-        return
-    }
-
-    if (!/[a-zA-ZáéíóúÁÉÍÓÚñÑ]/.test(presentacion)) {
-        setError('La presentación debe contener texto válido.')
-        return
-    }
-
-    if (/(.)\1{5,}/i.test(presentacion.replace(/\s/g, ''))) {
-        setError('La presentación contiene demasiados caracteres repetidos.')
-        return
-    }
-
-    const palabrasPresentacion =
-        presentacion.match(/[a-záéíóúüñ]+/gi) || []
-
-    const conectoresCortos = ['a', 'y', 'o', 'e', 'u']
-    const abreviaturasPermitidas = ['sql', 'html', 'css', 'pc', 'etc']
-
-    const palabrasInvalidas = palabrasPresentacion.filter(palabra => {
-        const palabraNormalizada = palabra.toLowerCase()
-
-        if (conectoresCortos.includes(palabraNormalizada)) {
-            return false
-        }
-
-        const sinVocal = !/[aeiouáéíóúü]/i.test(palabra)
-        const consonantesExcesivas =
-            /[bcdfghjklmnñpqrstvwxyz]{5,}/i.test(palabra)
-
-        return (
-            palabra.length === 1 ||
-            (sinVocal && !abreviaturasPermitidas.includes(palabraNormalizada)) ||
-            consonantesExcesivas
-        )
-    })
-
-    if (palabrasPresentacion.length < 5 || palabrasInvalidas.length > 0) {
-        setError('La presentación debe contener al menos 5 palabras y estar redactada correctamente.')
-        return
-    }
-
-    if (formulario.password.length < 8) {
-        setError('La contraseña debe tener al menos 8 caracteres.')
-        return
-    }
-
-    if (formulario.password !== formulario.confirmarPassword) {
-        setError('Las contraseñas no coinciden.')
+      if (errorPassword) {
+        setError(errorPassword)
         return
     }
 
