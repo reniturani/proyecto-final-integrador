@@ -11,6 +11,7 @@ const profesorMateriaRoutes = require('./routes/profesorMateria.routes');
 const estudianteRoutes = require('./routes/estudiante.routes');
 const authRoutes = require('./routes/auth.routes'); 
 const passwordResetRoutes = require('./routes/passwordReset.routes');
+const estadisticasRoutes = require('./routes/estadisticas.routes');
 
 const app = express();
 app.use(express.json());
@@ -22,6 +23,7 @@ app.use('/api', profesorMateriaRoutes);
 app.use('/api/estudiantes', estudianteRoutes);
 app.use('/api/auth', authRoutes); 
 app.use('/api/auth', passwordResetRoutes);
+app.use('/api/estadisticas', estadisticasRoutes);
 
 app.get('/', (req, res) => {
     res.send('Backend funcionando');
