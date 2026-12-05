@@ -1,11 +1,11 @@
 
 import { useState } from 'react'
+import { apiFetch } from '../services/api'
 
-function RecuperarPassword({ onNavegar, setTokenRecuperacion }) {
+function RecuperarPassword({ onNavegar }) {
   const [email, setEmail] = useState('')
   const [error, setError] = useState('')
   const [mensaje, setMensaje] = useState('')
-  const [token, setToken] = useState('')
   const [cargando, setCargando] = useState(false)
 
   const handleSubmit = async (e) => {
@@ -13,35 +13,23 @@ function RecuperarPassword({ onNavegar, setTokenRecuperacion }) {
 
     setError('')
     setMensaje('')
-    setToken('')
     setCargando(true)
 
     try {
-      const respuesta = await fetch(
-        `${import.meta.env.VITE_API_URL}/api/auth/forgot-password`,
-        {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json'
-          },
-          body: JSON.stringify({
-            email: email.trim().toLocaleLowerCase()
-          })
-        }
+      const datos = await apiFetch('/api/auth/forgot-password', {
+        method: 'POST',
+        body: JSON.stringify({
+          email: email.trim().toLowerCase()
+        })
+      })
+
+      setMensaje(
+        datos.mensaje ||
+        'Si el correo está asociado a una cuenta, recibirás instrucciones para restablecer tu contraseña.'
       )
 
-      const datos = await respuesta.json()
-
-      if (!respuesta.ok) {
-        throw new Error(datos.mensaje || 'Error al solicitar recuperación')
-      }
-
-      setMensaje(datos.mensaje)
-      setToken(datos.token || '')
-      setTokenRecuperacion(datos.token || '')
-
     } catch (err) {
-      setError(err.message)
+      setError(err.message || 'Error al solicitar recuperación')
     } finally {
       setCargando(false)
     }
@@ -83,20 +71,10 @@ function RecuperarPassword({ onNavegar, setTokenRecuperacion }) {
           </div>
         )}
 
-        {mensaje && !token && (
-          <button
-            type="button"
-            className="btn-primario"
-            onClick={() => onNavegar('Restablecer contraseña')}
-            style={{ marginTop: '12px' }}
-          >
-            Ya tengo mi código, continuar
-          </button>
-        )}
-      
         <div className="input-group">
-          <label>Email</label>
+          <label htmlFor="email-recuperacion">Email</label>
           <input
+            id="email-recuperacion"
             type="email"
             placeholder="tu@email.com"
             value={email}
@@ -112,31 +90,6 @@ function RecuperarPassword({ onNavegar, setTokenRecuperacion }) {
         >
           {cargando ? 'Procesando...' : 'Recuperar contraseña'}
         </button>
-
-        {token && (
-          <div className="input-group" style={{ marginTop: '16px' }}>
-            <label>Token de recuperación (prueba)</label>
-            <input
-              type="text"
-              value={token}
-              readOnly
-            />
-            <small>
-              Guardá este token para utilizarlo en el siguiente paso.
-            </small>
-          </div>
-          
-        )}
-        {token && (
-  <button
-    type="button"
-    className="btn-primario"
-    onClick={() => onNavegar('Restablecer contraseña')}
-    style={{ marginTop: '12px' }}
-  >
-    Continuar
-  </button>
-)}
 
         <div style={{ textAlign: 'center', marginTop: '16px' }}>
           <button
