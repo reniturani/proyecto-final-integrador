@@ -1,6 +1,8 @@
 const { Op } = require('sequelize');
 const bcrypt = require('bcrypt');
 const Estudiante  = require('../models/estudiantes.js');
+const crypto = require('crypto');
+const { enviarCorreoVerificacion } = require('../services/email.service');
 
 //GET obtener todos los estudiantes 
 const obtenerEstudiantes = async (req, res) => {
@@ -114,6 +116,8 @@ const crearEstudiante = async (req, res) => {
         }
 
         const passwordHash = await bcrypt.hash(password, 10);
+        const tokenVerificacion = crypto.randomBytes(32).toString('hex');
+
 
         const estudiante = await Estudiante.create({
             nombre: nombre.trim(),
@@ -122,16 +126,28 @@ const crearEstudiante = async (req, res) => {
             password: passwordHash,
             foto_url,
             presentacion,
-            materias
+            materias,
+            verificado: false,
+            token_verificacion: tokenVerificacion
+        });
+
+        await enviarCorreoVerificacion({
+            email: estudiante.email,
+            nombre: estudiante.nombre,
+            token: tokenVerificacion
         });
 
         const respuesta = estudiante.toJSON();
         delete respuesta.password;
 
         res.status(201).json({
-            mensaje: 'Estudiante creado correctamente',
-            datos: respuesta
-        });
+        mensaje: 'Estudiante registrado con éxito. Revisá tu correo electrónico para verificar tu cuenta.',
+        datos: {
+            id_estudiante: estudiante.id_estudiante,
+            nombre: estudiante.nombre,
+            email: estudiante.email
+        }
+    });
     } catch (error) {
         console.error('Error al crear estudiante:', error);
 

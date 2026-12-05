@@ -34,15 +34,13 @@ useEffect(() => {
   const resetToken = params.get('resetToken')
   const verifyToken = params.get('verifyToken')
 
-  if (resetToken) {
+    if (resetToken) {
     setTokenRecuperacion(resetToken)
     setPaginaActual('Restablecer contraseña')
-    window.history.replaceState({}, '', window.location.pathname)
     return
   }
 
   if (verifyToken) {
-    window.history.replaceState({}, '', window.location.pathname)
     apiFetch('/api/auth/verify-email', {
       method: 'POST',
       body: JSON.stringify({ token: verifyToken })

@@ -6,36 +6,49 @@ const { Estudiante, Profesor, PasswordReset } = require('../models')
 const { enviarCorreoRecuperacion } = require('../services/email.service')
 
 // Solicitar recuperación de contraseña
-const solicitarRecuperacion = async (req, res) => {
-    try {
-        const { email } = req.body
 
-        if (!email) {
+// Solicitar recuperación de contraseña
+const solicitarRecuperacion = async (req, res) => {
+    const mensajeGenerico =
+        'Si el correo está asociado a una cuenta, recibirás instrucciones para restablecer tu contraseña.'
+
+    try {
+        // Normalizar el correo
+        const emailNormalizado = req.body.email?.trim().toLowerCase()
+
+        if (!emailNormalizado) {
             return res.status(400).json({
                 mensaje: 'El email es obligatorio'
             })
         }
 
         // Buscar primero al estudiante y después al profesor
-        let usuario = await Estudiante.findOne({ where: { email } })
+        let usuario = await Estudiante.findOne({
+            where: { email: emailNormalizado }
+        })
+
         let tipoUsuario = 'estudiante'
 
         if (!usuario) {
-            usuario = await Profesor.findOne({ where: { email } })
+            usuario = await Profesor.findOne({
+                where: { email: emailNormalizado }
+            })
+
             tipoUsuario = 'profesor'
         }
 
+        // No revelar si el correo existe
         if (!usuario) {
-            return res.status(404).json({
-                mensaje: 'No existe un usuario registrado con ese email'
+            return res.status(200).json({
+                mensaje: mensajeGenerico
             })
         }
 
-        // Eliminar solicitudes anteriores del mismo usuario
         const usuarioId = tipoUsuario === 'estudiante'
             ? usuario.id_estudiante
             : usuario.id_profesor
 
+        // Eliminar solicitudes anteriores del mismo usuario
         await PasswordReset.destroy({
             where: {
                 usuario_id: usuarioId,
@@ -45,6 +58,7 @@ const solicitarRecuperacion = async (req, res) => {
 
         // Generar token seguro
         const token = crypto.randomBytes(32).toString('hex')
+
         const tokenHash = crypto
             .createHash('sha256')
             .update(token)
@@ -60,30 +74,39 @@ const solicitarRecuperacion = async (req, res) => {
             expiracion
         })
 
-        await enviarCorreoRecuperacion({
-            email: usuario.email,
-            nombre: usuario.nombre,
-            token
-        })
+        // Intentar enviar el correo mediante Brevo
+        try {
+            await enviarCorreoRecuperacion({
+                email: usuario.email,
+                nombre: usuario.nombre,
+                token
+            })
+        } catch (errorCorreo) {
+            console.error('Error al enviar correo de recuperación:', errorCorreo)
+
+            // Invalidar el token si no se pudo enviar el correo
+            try {
+                await PasswordReset.destroy({
+                    where: { token_hash: tokenHash }
+                })
+            } catch (errorLimpieza) {
+                console.error('Error al eliminar token de recuperación:', errorLimpieza)
+            }
+        }
 
         return res.status(200).json({
-            mensaje: 'Te enviamos un correo con el enlace y código para restablecer tu contraseña.'
-        })
-
-        // Token visible solamente durante el desarrollo
-        return res.status(200).json({
-            mensaje: 'Solicitud de recuperación generada correctamente',
-            token: process.env.NODE_ENV === 'production' ? undefined : token
+            mensaje: mensajeGenerico
         })
 
     } catch (error) {
         console.error('Error al solicitar recuperación:', error)
 
         return res.status(500).json({
-            mensaje: 'Error interno del servidor'
+            mensaje: 'No se pudo procesar la solicitud. Intentá nuevamente más tarde.'
         })
     }
 }
+
 
 // Restablecer contraseña
 const restablecerPassword = async (req, res) => {
