@@ -1,8 +1,9 @@
 import { render, screen, fireEvent, waitFor, act } from '@testing-library/react'
 import { describe, test, expect, vi, beforeEach, afterEach } from 'vitest'
-import RegistroProfesor from '../pages/RegistroProfesor'
-import PerfilProfesor from '../pages/PerfilProfesor'
-import Profesores from '../pages/Profesores'
+
+import RegistroProfesor from '../../pages/RegistroProfesor' 
+import PerfilProfesor from '../../pages/PerfilProfesor'
+import Profesores from '../../pages/Profesores'
 
 const mockObtenerMaterias = vi.fn()
 const mockObtenerProfesores = vi.fn()
@@ -13,18 +14,18 @@ const mockApiFetch = vi.fn()
 const mockAutoTable = vi.fn()
 const mockWriteFile = vi.fn()
 
-vi.mock('../services/materias', () => ({
+vi.mock('../../services/materias', () => ({
     obtenerMaterias: (...args) => mockObtenerMaterias(...args),
     }))
 
-    vi.mock('../services/profesores', () => ({
+    vi.mock('../../services/profesores', () => ({
     obtenerProfesores: (...args) => mockObtenerProfesores(...args),
     crearProfesor: (...args) => mockCrearProfesor(...args),
     actualizarProfesor: (...args) => mockActualizarProfesor(...args),
     eliminarProfesor: (...args) => mockEliminarProfesor(...args),
     }))
 
-    vi.mock('../services/api', () => ({
+    vi.mock('../../services/api', () => ({
     apiFetch: (...args) => mockApiFetch(...args),
     }))
 

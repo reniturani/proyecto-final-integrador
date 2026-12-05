@@ -23,7 +23,7 @@ if (fs.existsSync(backendEnvPath)) {
     }
 
     export default defineConfig({
-    testDir: './e2e',
+    testDir: './src/tests/e2e',
     timeout: 60000,
     fullyParallel: false,
     workers: 1,
