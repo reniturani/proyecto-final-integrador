@@ -2,6 +2,7 @@
 import { useState, useEffect, useCallback } from 'react'
 import jsPDF from 'jspdf'
 import autoTable from 'jspdf-autotable'
+import * as XLSX from 'xlsx'
 import {
     obtenerEstudiantes,
     obtenerEstudiantePorId,
@@ -210,6 +211,55 @@ const exportarPDF = async () => {
     }
 };
 
+const exportarExcel = async () => {
+    try {
+        const respuesta = await obtenerEstudiantes({
+            pagina: 1,
+            limite: Math.max(totalRegistros, 1),
+            buscar: busqueda,
+            orden: ordenarPor,
+            direccion: direccionOrden
+        })
+
+        const listaCompleta = respuesta.datos || []
+
+        if (listaCompleta.length === 0) {
+            alert('No hay estudiantes para exportar.')
+            return
+        }
+
+        const datosExcel = listaCompleta.map(estudiante => ({
+            ID: estudiante.id_estudiante,
+            'Nombre Completo': `${estudiante.nombre || ''} ${estudiante.apellido || ''}`.trim(),
+            Email: estudiante.email || '-'
+        }))
+
+        const hoja = XLSX.utils.json_to_sheet(datosExcel)
+
+        // Ancho de las columnas.
+        hoja['!cols'] = [
+            { wch: 8 },
+            { wch: 28 },
+            { wch: 35 }
+        ]
+
+        const libro = XLSX.utils.book_new()
+
+        XLSX.utils.book_append_sheet(libro, hoja, 'Estudiantes')
+
+        const fecha = new Date().toLocaleDateString('es-AR')
+
+        XLSX.writeFile(
+            libro,
+            `Profy_Estudiantes_${fecha.replace(/\//g, '-')}.xlsx`
+        )
+
+    } catch (error) {
+        console.error('Error al generar Excel:', error)
+        alert('Hubo un problema al generar el archivo Excel.')
+    }
+}
+
 
 
     return (
@@ -377,6 +427,20 @@ const exportarPDF = async () => {
                             }}
                         >
                             Descargar PDF
+                        </button>
+
+                        <button
+                            onClick={exportarExcel}
+                            style={{
+                                padding: '10px 16px',
+                                borderRadius: 'var(--radius-button)',
+                                border: '1px solid var(--color-border)',
+                                background: 'white',
+                                cursor: 'pointer',
+                                fontWeight: 'bold'
+                            }}
+                        >
+                            Descargar Excel
                         </button>
 
                         <button onClick={abrirFormularioCrear} className="btn-primario">
