@@ -91,6 +91,17 @@ function RecuperarPassword({ onNavegar }) {
           {cargando ? 'Procesando...' : 'Recuperar contraseña'}
         </button>
 
+          {mensaje && (
+          <button
+            type="button"
+            className="registro-enlace"
+            onClick={() => onNavegar('Restablecer contraseña')}
+            style={{ marginTop: '16px' }}
+          >
+            Ya tengo mi código, continuar
+          </button>
+        )}
+
         <div style={{ textAlign: 'center', marginTop: '16px' }}>
           <button
             type="button"
