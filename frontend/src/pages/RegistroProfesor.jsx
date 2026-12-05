@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect,useRef } from 'react'
 import { obtenerMaterias } from '../services/materias'
 import { obtenerInstituciones } from '../services/instituciones'
 import {
@@ -6,7 +6,7 @@ import {
     obtenerInstitucionesPorCarrera
 } from '../services/carrerasPorInstitucion'
 import { crearProfesor } from '../services/profesores'
-
+import ReCAPTCHA from 'react-google-recaptcha'
 
 function RegistroProfesor({ onNavegar }) {
     const [formulario, setFormulario] = useState({
@@ -50,6 +50,8 @@ function RegistroProfesor({ onNavegar }) {
     const [error, setError] = useState('')
     const [mensaje, setMensaje] = useState('')
     const [cargando, setCargando] = useState(false)
+    const captchaRef = useRef(null)
+    const [captchaToken, setCaptchaToken] = useState(null)
 
     useEffect(() => {
         async function cargarMaterias() {
@@ -244,6 +246,11 @@ const carreraEncontrada = carreraBuscada
         e.preventDefault()
         setError('')
         setMensaje('')
+        if (!captchaToken) {
+            setError('Por favor, completa el captcha.')
+            return
+        }
+
         if (formulario.materias.length === 0) {
             setError('Tenes que seleccionar al menos una materia para registrarte como profesor.')
             return
@@ -396,7 +403,8 @@ try {
                 materias: formulario.materias,
                 formacion: formulario.formacion,
                 tiene_experiencia: formulario.tieneExperiencia,
-                detalle_experiencia: formulario.detalleExperiencia.trim()
+                detalle_experiencia: formulario.detalleExperiencia.trim(),
+                recaptchaToken: captchaToken
             })
 
             setMensaje('¡Tu cuenta de profesor fue creada correctamente! Ya podés iniciar sesión.')
@@ -436,6 +444,8 @@ try {
             setInstitucionesSugeridas([])
             setCarrerasSugeridas([])
             setTipoInstitucionActiva(null)
+            setCaptchaToken(null)
+            captchaRef.current?.reset()
 
 } catch (error) {
     setError(error.message || 'No se pudo crear la cuenta.')
@@ -811,6 +821,18 @@ try {
                             {mensaje}
                         </p>
                     )}
+                    <div style={{
+                        display: 'flex',
+                        justifyContent: 'center',
+                        marginTop: '20px'
+                    }}>
+                        <ReCAPTCHA
+                            ref={captchaRef}
+                            sitekey={import.meta.env.VITE_RECAPTCHA_SITE_KEY}
+                            onChange={(token) => setCaptchaToken(token)}
+                            onExpired={() => setCaptchaToken(null)}
+                        />
+                    </div>
 
                     <button
                         type="submit"

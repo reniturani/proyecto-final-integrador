@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useState, useRef } from 'react'
+import ReCAPTCHA from 'react-google-recaptcha'
 import { apiFetch } from '../services/api'
 
 function Login({ onNavegar, mensajeVerificacion }) {
@@ -8,9 +9,16 @@ function Login({ onNavegar, mensajeVerificacion }) {
     const [tipo, setTipo] = useState('administrador')
     const [error, setError] = useState('')
     const [cargando, setCargando] = useState(false)
+    const [captchaToken, setCaptchaToken] = useState(null)
+    const captchaRef = useRef(null)
 
     const handleSubmit = async (e) => {
         e.preventDefault()
+        if (!captchaToken) {
+            setError('Por favor, completá la verificación reCAPTCHA.')
+            return
+        }
+
         setError('')
         setCargando(true)
 
@@ -20,7 +28,8 @@ function Login({ onNavegar, mensajeVerificacion }) {
                 body: JSON.stringify({
                     email: email.trim().toLowerCase(),
                     password,
-                    tipo
+                    tipo,
+                    recaptchaToken: captchaToken
                 })
             })
 
@@ -243,6 +252,14 @@ function Login({ onNavegar, mensajeVerificacion }) {
                     >
                         ¿Olvidaste tu contraseña?
                     </button>
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'center', marginTop: '20px' }}>
+                    <ReCAPTCHA
+                        ref={captchaRef}
+                        sitekey={import.meta.env.VITE_RECAPTCHA_SITE_KEY}
+                        onChange={(token) => setCaptchaToken(token)}
+                        onExpired={() => setCaptchaToken(null)}
+                    />
                 </div>
 
                 <button

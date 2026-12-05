@@ -42,9 +42,11 @@ useEffect(() => {
 
   if (verifyToken) {
     params.delete('verifyToken')
-    const nuevaUrl = `${window.location.pathname}${
-      params.toString() ? `?${params.toString()}` : ''
-    }${window.location.hash}`
+    const nuevaUrl = `/${window.location.pathname
+      .replace(/^\/+/, '')
+      .replace(/\/+$/, '')}${
+        params.toString() ? `?${params.toString()}` : ''
+      }${window.location.hash}`
 
     window.history.replaceState({}, '', nuevaUrl)
 
