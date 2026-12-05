@@ -1,6 +1,7 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { obtenerMaterias } from '../services/materias'
 import { crearEstudiante } from '../services/estudiantes'
+import ReCAPTCHA from 'react-google-recaptcha'
 import {
     validarNombre,
     validarPresentacionEstudiante,
@@ -43,6 +44,8 @@ useEffect(() => {
   const [error, setError] = useState('')
   const [mensaje, setMensaje] = useState('')
   const [cargando, setCargando] = useState(false)
+  const captchaRef = useRef(null)
+  const [captchaToken, setCaptchaToken] = useState(null)
 
   const manejarCambio = (e) => {
     const { name, value } = e.target
@@ -57,6 +60,10 @@ useEffect(() => {
     e.preventDefault()
     setError('')
     setMensaje('')
+    if (!captchaToken) {
+    setError('Por favor, completá la verificación reCAPTCHA.')
+    return
+}
 
     const nombre = formulario.nombre.trim()
     const apellido = formulario.apellido.trim()
@@ -92,7 +99,10 @@ useEffect(() => {
             nombre: formatearNombre(nombre),
             apellido: formatearNombre(apellido),
             email: formulario.email.trim().toLowerCase(),
-            password: formulario.password
+            password: formulario.password,
+            materias: formulario.materias,
+            presentacion: formulario.presentacion.trim(),
+            recaptchaToken: captchaToken,
         })
 
         setMensaje(
@@ -108,6 +118,8 @@ useEffect(() => {
             materias: [],
             presentacion: ''
         })
+        setCaptchaToken(null)
+        captchaRef.current?.reset()
 
     } catch (error) {
         setError(error.message || 'No se pudo registrar el estudiante.')
@@ -254,6 +266,18 @@ useEffect(() => {
               {mensaje}
             </p>
           )}
+          <div style={{
+            display: 'flex',
+            justifyContent: 'center',
+            marginTop: '20px'
+          }}>
+            <ReCAPTCHA
+                ref={captchaRef}
+                sitekey={import.meta.env.VITE_RECAPTCHA_SITE_KEY}
+                onChange={(token) => setCaptchaToken(token)}
+                onExpired={() => setCaptchaToken(null)}
+            />
+          </div>
 
           <button
             type="submit"
