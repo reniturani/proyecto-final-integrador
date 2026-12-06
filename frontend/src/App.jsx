@@ -41,6 +41,15 @@ useEffect(() => {
   }
 
   if (verifyToken) {
+    params.delete('verifyToken')
+    const nuevaUrl = `/${window.location.pathname
+      .replace(/^\/+/, '')
+      .replace(/\/+$/, '')}${
+        params.toString() ? `?${params.toString()}` : ''
+      }${window.location.hash}`
+
+    window.history.replaceState({}, '', nuevaUrl)
+
     apiFetch('/api/auth/verify-email', {
       method: 'POST',
       body: JSON.stringify({ token: verifyToken })

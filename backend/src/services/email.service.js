@@ -1,4 +1,4 @@
-const BREVO_API_URL = 'https://api.brevo.com/v3/smtp/email';
+const BREVO_API_URL = process.env.BREVO_API_URL || 'https://api.brevo.com/v3/smtp/email';
 
 const enviarEmailBrevo = async ({ toEmail, toName, subject, htmlContent }) => {
     const response = await fetch(BREVO_API_URL, {

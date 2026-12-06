@@ -4,11 +4,57 @@ import autoTable from 'jspdf-autotable'
 import * as XLSX from 'xlsx'
 
 import {
+    validarNombreMateria,
+    validarMateriaDuplicada,
+    mapearFilasMateriasPDF,
+    mapearFilasMateriasExcel
+} from '../utils/validacionesMaterias'
+
+
+import {
     obtenerMaterias as obtenerMateriasServicio,
     crearMateria,
     actualizarMateria,
     eliminarMateria as eliminarMateriaServicio
 } from '../services/materias'
+
+const obtenerTodasLasMaterias = async ({
+    buscar = '',
+    orden = 'id_materia',
+    direccion = 'ASC'
+} = {}) => {
+    const limiteConsulta = 100
+
+    const primeraRespuesta = await obtenerMateriasServicio({
+        pagina: 1,
+        limite: limiteConsulta,
+        buscar,
+        orden,
+        direccion
+    })
+
+    const materias = [...(primeraRespuesta.datos || [])]
+
+    const totalRegistros = Number(
+        primeraRespuesta.totalRegistros ?? materias.length
+    )
+
+    const totalPaginas = Math.ceil(totalRegistros / limiteConsulta)
+
+    for (let pagina = 2; pagina <= totalPaginas; pagina++) {
+        const respuesta = await obtenerMateriasServicio({
+            pagina,
+            limite: limiteConsulta,
+            buscar,
+            orden,
+            direccion
+        })
+
+        materias.push(...(respuesta.datos || []))
+    }
+
+    return materias
+}
 
 function Materias() {
     // estados para los datos y la tabla
@@ -68,15 +114,11 @@ function Materias() {
     // generar PDF profesional
     const exportarPDF = async () => {
         try {
-            const respuesta = await obtenerMateriasServicio({
-                pagina: 1,
-                limite: 1000,
+            const listaCompleta = await obtenerTodasLasMaterias({
                 buscar: busqueda,
                 orden: ordenarPor,
                 direccion: direccionOrden
             })
-
-            const listaCompleta = respuesta.datos || []
 
             const doc = new jsPDF()
             
@@ -96,11 +138,7 @@ function Materias() {
             }
 
             const columnas = ["ID", "Nombre de la Materia", "Descripción"]
-            const filas = listaCompleta.map(mat => [
-                mat.id_materia || '-',
-                mat.nombre || 'Sin Nombre',
-                mat.descripcion || 'Sin descripción'
-            ])
+            const filas = mapearFilasMateriasPDF(listaCompleta)
 
             autoTable(doc, {
                 startY: 38,
@@ -122,26 +160,19 @@ function Materias() {
 // generar excel profesional
 const exportarExcel = async () => {
         try {
-            const respuesta = await obtenerMateriasServicio({
-                pagina: 1,
-                limite: 1000,
+            const listaCompleta = await obtenerTodasLasMaterias({
                 buscar: busqueda,
                 orden: ordenarPor,
                 direccion: direccionOrden
-            })
+        })
 
-            const listaCompleta = respuesta.datos || []
 
             if (!listaCompleta || listaCompleta.length === 0) {
                 alert('No hay materias registradas para exportar.')
                 return
             }
 
-            const datosExcel = listaCompleta.map(mat => ({
-                ID: mat.id_materia || '-',
-                'Nombre de la Materia': mat.nombre || 'Sin Nombre',
-                'Descripción': mat.descripcion || 'Sin descripción'
-            }))
+            const datosExcel = mapearFilasMateriasExcel(listaCompleta)
 
             const hoja = XLSX.utils.json_to_sheet(datosExcel)
             hoja['!cols'] = [
@@ -180,18 +211,63 @@ const exportarExcel = async () => {
     }
 
     // enviar datos al backend (POST / PUT)
-    const guardarMateria = async (e) => {
+    
+const guardarMateria = async (e) => {
     e.preventDefault()
     setErrorFormulario('')
 
-    try {
+    const nombre = formData.nombre.trim()
+
+    // Validar nombre obligatorio.
+    if (!nombre) {
+        setErrorFormulario('El nombre de la materia es obligatorio.')
+        return
+    }
+
+    // Validar longitud mínima.
+    if (nombre.length < 3) {
+        setErrorFormulario('El nombre debe tener al menos 3 caracteres.')
+        return
+    }
+
+    // Validar caracteres permitidos.
+    if (!validarNombreMateria(nombre)) {
+        setErrorFormulario('El nombre contiene caracteres inválidos.')
+        return
+    }
+
+    try {    
+
+        // Consultar todas las materias para detectar duplicados.
+        const materiasExistentes = await obtenerTodasLasMaterias({
+            buscar: nombre,
+            orden: 'nombre',
+            direccion: 'ASC'
+        })
+
+        if (
+            validarMateriaDuplicada(
+                nombre,
+                materiasExistentes,
+                materiaEditando?.id_materia ?? null
+            )
+        ) {
+            setErrorFormulario('Ya existe una materia con ese nombre.')
+            return
+        }
+
+        const datosMateria = {
+            ...formData,
+            nombre
+        }
+
         if (materiaEditando) {
             await actualizarMateria(
                 materiaEditando.id_materia,
-                formData
+                datosMateria
             )
         } else {
-            await crearMateria(formData)
+            await crearMateria(datosMateria)
         }
 
         setMostrarFormulario(false)
@@ -201,18 +277,18 @@ const exportarExcel = async () => {
         setErrorFormulario(err.message)
     }
 }
-
     // eliminar (DELETE)
     const eliminarMateria = async (id) => {
-    if (!window.confirm('¿Estás segura de que querés eliminar esta materia de forma permanente?')) return
+        if (!window.confirm('¿Estás segura de que querés eliminar esta materia de forma permanente?')) return
 
-    try {
-        await eliminarMateriaServicio(id)
-        await obtenerMaterias()
-    } catch (err) {
-        alert(err.message)
+        try {
+            await eliminarMateriaServicio(id)
+            await obtenerMaterias()
+        } catch (err) {
+            alert(err.message)
+        }
     }
-}
+
 
     return (
         <div className="page-container">
