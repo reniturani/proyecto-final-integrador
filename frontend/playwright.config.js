@@ -20,7 +20,12 @@ if (fs.existsSync(backendEnvPath)) {
         }
         }
     }
-    }
+}
+// Servidor de correos exclusivo para E2E
+process.env.BREVO_API_URL = 'http://127.0.0.1:3001/v3/smtp/email'
+process.env.VITE_RECAPTCHA_SITE_KEY = '6LeIxAcTAAAAAJcZVRqyHh71UMIEGNQ_MXjiZKhI'
+process.env.RECAPTCHA_SECRET_KEY = '6LeIxAcTAAAAAGG-vFI1TnRWxMZNFuojJ4WifJWe'
+
 
     export default defineConfig({
     testDir: './src/tests/e2e',
@@ -37,6 +42,13 @@ if (fs.existsSync(backendEnvPath)) {
         command: 'npm start',
         cwd: '../backend',
         url: 'http://localhost:3000',
+        reuseExistingServer: true,
+        timeout: 30000,
+        },
+        {
+        command: 'node ../backend/test-email-server.cjs',
+        cwd: '.',
+        url: 'http://127.0.0.1:3001/last-email',
         reuseExistingServer: true,
         timeout: 30000,
         },
