@@ -13,6 +13,14 @@ const pool = new Pool({
         : { rejectUnauthorized: false },
     })
 
+    async function completarRecaptcha(page) {
+    const captchaFrame = page.frameLocator('iframe[src*="recaptcha/api2/anchor"]')
+    const checkbox = captchaFrame.locator('#recaptcha-anchor')
+    await expect(checkbox).toBeVisible({ timeout: 10000 })
+    await checkbox.click()
+    await expect(checkbox).toHaveAttribute('aria-checked', 'true', { timeout: 10000 })
+    }
+
     test.describe.serial('Entidad Profesores - Tests End-to-End (E2E)', () => {
     const timestamp = Date.now()
     const emailProfesor = `e2e.profe.${timestamp}@profy.com`
@@ -85,6 +93,7 @@ const pool = new Pool({
         await page.locator('#password').fill(passwordProfesor)
         await page.locator('#confirmarPassword').fill(passwordProfesor)
 
+        await completarRecaptcha(page)
         await page.getByRole('button', { name: 'Crear cuenta' }).click()
 
         await expect(
@@ -104,6 +113,7 @@ const pool = new Pool({
         await page.locator('select').selectOption('profesor')
         await page.locator('input[type="email"]').fill(emailProfesor)
         await page.locator('input[type="password"]').fill(passwordProfesor)
+        await completarRecaptcha(page)
         await page.getByRole('button', { name: 'Ingresar', exact: true }).click()
 
         await expect(
@@ -122,6 +132,7 @@ const pool = new Pool({
         await page.locator('select').selectOption('profesor')
         await page.locator('input[type="email"]').fill(emailProfesor)
         await page.locator('input[type="password"]').fill(passwordProfesor)
+        await completarRecaptcha(page)
         await page.getByRole('button', { name: 'Ingresar', exact: true }).click()
 
         await expect(page.getByRole('heading', { name: 'Mi perfil de profesor' })).toBeVisible()
@@ -169,6 +180,7 @@ const pool = new Pool({
 
         await page.locator('input[type="email"]').fill(adminEmail)
         await page.locator('input[type="password"]').fill(adminPassword)
+        await completarRecaptcha(page)
         await page.getByRole('button', { name: 'Ingresar', exact: true }).click()
 
         await page.locator('.navbar-menu-button').click()

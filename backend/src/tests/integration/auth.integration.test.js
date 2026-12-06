@@ -1,5 +1,5 @@
 import { createRequire } from 'node:module'
-import { describe, test, expect, vi, beforeEach } from 'vitest'
+import { describe, test, expect, vi, beforeEach, afterAll } from 'vitest'
 
 const require = createRequire(import.meta.url)
 const crypto = require('node:crypto')
@@ -10,6 +10,7 @@ const request = require('supertest')
 process.env.JWT_SECRET = process.env.JWT_SECRET || 'secreto-test-auth-profy'
 process.env.ADMIN_EMAIL = process.env.ADMIN_EMAIL || 'admin@profy.com'
 process.env.ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || 'AdminClave123'
+process.env.RECAPTCHA_SECRET_KEY = process.env.RECAPTCHA_SECRET_KEY || 'secret-key-test-recaptcha'
 
 const { Estudiante, Profesor, PasswordReset } = require('../../models')
 const emailService = require('../../services/email.service')
@@ -17,6 +18,9 @@ const emailService = require('../../services/email.service')
 vi.spyOn(emailService, 'enviarCorreoRecuperacion').mockResolvedValue({
     messageId: '<mock-reset-id>',
     })
+
+    const mockFetch = vi.fn()
+    vi.stubGlobal('fetch', mockFetch)
 
     const spyEstudianteFindOne = vi.spyOn(Estudiante, 'findOne')
     const spyEstudianteFindByPk = vi.spyOn(Estudiante, 'findByPk')
@@ -31,6 +35,10 @@ vi.spyOn(emailService, 'enviarCorreoRecuperacion').mockResolvedValue({
     describe('Módulo de Autenticación (/api/auth) - Tests de Integración Backend', () => {
     beforeEach(() => {
         vi.clearAllMocks()
+        mockFetch.mockResolvedValue({
+        ok: true,
+        json: async () => ({ success: true }),
+        })
         spyEstudianteFindOne.mockResolvedValue(null)
         spyEstudianteFindByPk.mockResolvedValue(null)
         spyProfesorFindOne.mockResolvedValue(null)
@@ -40,12 +48,72 @@ vi.spyOn(emailService, 'enviarCorreoRecuperacion').mockResolvedValue({
         spyResetFindOne.mockResolvedValue(null)
     })
 
-    describe('POST /api/auth/login', () => {
+    afterAll(() => {
+        vi.unstubAllGlobals()
+    })
+
+    describe('POST /api/auth/login - Validación de Google reCAPTCHA', () => {
+        test('rechaza con 400 si no se envía recaptchaToken', async () => {
+        const res = await request(app).post('/api/auth/login').send({
+            email: process.env.ADMIN_EMAIL,
+            password: process.env.ADMIN_PASSWORD,
+            tipo: 'administrador',
+        })
+
+        expect(res.status).toBe(400)
+        expect(res.body.mensaje).toBe('Debés completar la verificación reCAPTCHA')
+        expect(mockFetch).not.toHaveBeenCalled()
+        })
+
+        test('rechaza con 401 cuando Google reCAPTCHA invalida el token (success: false)', async () => {
+        mockFetch.mockResolvedValueOnce({
+            ok: true,
+            json: async () => ({ success: false, 'error-codes': ['invalid-input-response'] }),
+        })
+
+        const res = await request(app).post('/api/auth/login').send({
+            email: process.env.ADMIN_EMAIL,
+            password: process.env.ADMIN_PASSWORD,
+            tipo: 'administrador',
+            recaptchaToken: 'token-captcha-invalido',
+        })
+
+        expect(res.status).toBe(401)
+        expect(res.body.mensaje).toBe('La verificación reCAPTCHA no es válida')
+        expect(mockFetch).toHaveBeenCalledTimes(1)
+
+        const [url, opciones] = mockFetch.mock.calls[0]
+        expect(url).toBe('https://www.google.com/recaptcha/api/siteverify')
+        expect(opciones.method).toBe('POST')
+        expect(opciones.body.toString()).toContain(`secret=${process.env.RECAPTCHA_SECRET_KEY}`)
+        expect(opciones.body.toString()).toContain('response=token-captcha-invalido')
+        })
+
+        test('devuelve 500 si falla la comunicación con el servidor de Google reCAPTCHA', async () => {
+        mockFetch.mockResolvedValueOnce({
+            ok: false,
+            status: 503,
+        })
+
+        const res = await request(app).post('/api/auth/login').send({
+            email: process.env.ADMIN_EMAIL,
+            password: process.env.ADMIN_PASSWORD,
+            tipo: 'administrador',
+            recaptchaToken: 'token-captcha-valido',
+        })
+
+        expect(res.status).toBe(500)
+        expect(res.body.mensaje).toBe('Error interno del servidor')
+        })
+    })
+
+    describe('POST /api/auth/login - Roles y credenciales', () => {
         test('permite iniciar sesión como administrador y devuelve un JWT con tipo administrador', async () => {
         const res = await request(app).post('/api/auth/login').send({
             email: process.env.ADMIN_EMAIL,
             password: process.env.ADMIN_PASSWORD,
             tipo: 'administrador',
+            recaptchaToken: 'token-captcha-valido',
         })
 
         expect(res.status).toBe(200)
@@ -70,6 +138,7 @@ vi.spyOn(emailService, 'enviarCorreoRecuperacion').mockResolvedValue({
             email: 'profe@profy.com',
             password: 'ProfeClave123',
             tipo: 'profesor',
+            recaptchaToken: 'token-captcha-valido',
         })
 
         expect(res.status).toBe(200)
@@ -93,6 +162,7 @@ vi.spyOn(emailService, 'enviarCorreoRecuperacion').mockResolvedValue({
             email: 'estudiante@profy.com',
             password: 'EstuClave123',
             tipo: 'estudiante',
+            recaptchaToken: 'token-captcha-valido',
         })
 
         expect(res.status).toBe(200)
@@ -116,6 +186,7 @@ vi.spyOn(emailService, 'enviarCorreoRecuperacion').mockResolvedValue({
             email: process.env.ADMIN_EMAIL,
             password: 'PasswordIncorrecta',
             tipo: 'administrador',
+            recaptchaToken: 'token-captcha-valido',
         })
         expect(resAdmin.status).toBe(401)
         expect(resAdmin.body.mensaje).toBe('Credenciales incorrectas')
@@ -124,6 +195,7 @@ vi.spyOn(emailService, 'enviarCorreoRecuperacion').mockResolvedValue({
             email: 'profe@profy.com',
             password: 'OtraPassword',
             tipo: 'profesor',
+            recaptchaToken: 'token-captcha-valido',
         })
         expect(resProfe.status).toBe(401)
         expect(resProfe.body.mensaje).toBe('Credenciales incorrectas')
@@ -143,6 +215,7 @@ vi.spyOn(emailService, 'enviarCorreoRecuperacion').mockResolvedValue({
             email: 'sinverificar@profy.com',
             password: 'EstuClave123',
             tipo: 'estudiante',
+            recaptchaToken: 'token-captcha-valido',
         })
 
         expect(res.status).toBe(403)
