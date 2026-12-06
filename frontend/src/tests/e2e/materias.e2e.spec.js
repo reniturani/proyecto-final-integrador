@@ -13,6 +13,14 @@ const pool = new Pool({
         : { rejectUnauthorized: false },
     })
 
+    async function completarRecaptcha(page) {
+    const captchaFrame = page.frameLocator('iframe[src*="recaptcha/api2/anchor"]')
+    const checkbox = captchaFrame.locator('#recaptcha-anchor')
+    await expect(checkbox).toBeVisible({ timeout: 10000 })
+    await checkbox.click()
+    await expect(checkbox).toHaveAttribute('aria-checked', 'true', { timeout: 10000 })
+    }
+
     test.describe.serial('Entidad Materias - Tests End-to-End (E2E)', () => {
     const timestamp = Date.now()
     const nombreMateriaInicial = `E2E Materia ${timestamp}`
@@ -49,6 +57,7 @@ const pool = new Pool({
 
         await page.locator('input[type="email"]').fill(adminEmail)
         await page.locator('input[type="password"]').fill(adminPassword)
+        await completarRecaptcha(page)
         await page.getByRole('button', { name: 'Ingresar', exact: true }).click()
 
         // 2. Ir a Materias
@@ -62,8 +71,8 @@ const pool = new Pool({
 
         await page.getByPlaceholder('Ej: Análisis Matemático I').fill(nombreMateriaInicial)
         await page
-            .getByPlaceholder('Agregá detalles o el enfoque de la materia...')
-            .fill('Materia de prueba automatizada con Playwright.')
+        .getByPlaceholder('Agregá detalles o el enfoque de la materia...')
+        .fill('Materia de prueba automatizada con Playwright.')
 
         await page.getByRole('button', { name: 'Confirmar Alta' }).click()
         await expect(page.getByRole('heading', { name: 'Alta de Nueva Materia' })).toBeHidden()
@@ -122,7 +131,7 @@ const pool = new Pool({
         await page.getByPlaceholder('Ej: Análisis Matemático I').fill(nombreMateriaEditada)
         await page.getByRole('button', { name: 'Actualizar Registro' }).click()
         await expect(
-            page.getByRole('heading', { name: 'Visualización y Edición de Materia' })
+        page.getByRole('heading', { name: 'Visualización y Edición de Materia' })
         ).toBeHidden()
 
         await page.getByPlaceholder('Ej: Matemática, Historia...').fill(nombreMateriaEditada)

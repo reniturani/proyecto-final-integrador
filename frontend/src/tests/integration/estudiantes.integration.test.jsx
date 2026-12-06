@@ -1,10 +1,29 @@
-
 import { render, screen, fireEvent, waitFor, act } from '@testing-library/react'
 import { describe, test, expect, vi, beforeEach, afterEach } from 'vitest'
 
 import RegistroEstudiante from '../../pages/RegistroEstudiante'
 import MiPerfil from '../../pages/Miperfil'
 import Estudiantes from '../../pages/Estudiantes'
+
+// Mock de reCAPTCHA
+vi.mock('react-google-recaptcha', async () => {
+    const React = await import('react')
+    const MockReCAPTCHA = React.forwardRef(function MockReCAPTCHA({ onChange }, ref) {
+        React.useImperativeHandle(ref, () => ({
+            reset: vi.fn(),
+        }))
+        return (
+            <button
+                type="button"
+                data-testid="mock-recaptcha"
+                onClick={() => onChange && onChange('token-captcha-mock')}
+            >
+                Completar reCAPTCHA
+            </button>
+        )
+    })
+    return { default: MockReCAPTCHA }
+})
 
 // Mocks de servicios
 const mockObtenerMaterias = vi.fn()
@@ -126,6 +145,8 @@ describe('Entidad Estudiantes - Tests de Integración Frontend', () => {
                 }
             )
 
+            fireEvent.click(screen.getByTestId('mock-recaptcha'))
+
             fireEvent.click(
                 screen.getByRole('button', { name: 'Crear cuenta' })
             )
@@ -175,6 +196,8 @@ describe('Entidad Estudiantes - Tests de Integración Frontend', () => {
                 }
             )
 
+            fireEvent.click(screen.getByTestId('mock-recaptcha'))
+
             fireEvent.click(
                 screen.getByRole('button', { name: 'Crear cuenta' })
             )
@@ -185,6 +208,10 @@ describe('Entidad Estudiantes - Tests de Integración Frontend', () => {
                     apellido: 'Gómez',
                     email: 'laura@profy.com',
                     password: 'clave1234',
+                    materias: [],
+                    presentacion:
+                        'Soy estudiante y me interesa aprender programación y matemática.',
+                    recaptchaToken: 'token-captcha-mock',
                 })
             })
 
