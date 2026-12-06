@@ -4,13 +4,62 @@ const jwt = require('jsonwebtoken');
 const Estudiante = require('../models/estudiantes');
 const Profesor = require('../models/profesores');
 
+const verificarRecaptcha = async (recaptchaToken) => {
+    const secretKey = process.env.RECAPTCHA_SECRET_KEY
+
+    if (!secretKey) {
+        throw new Error('RECAPTCHA_SECRET_KEY no está configurada')
+    }
+
+    if (!recaptchaToken) {
+        return false
+    }
+
+    const parametros = new URLSearchParams({
+        secret: secretKey,
+        response: recaptchaToken
+    })
+
+    const response = await fetch(
+        'https://www.google.com/recaptcha/api/siteverify',
+        {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/x-www-form-urlencoded'
+            },
+            body: parametros
+        }
+    )
+
+    if (!response.ok) {
+        throw new Error('No se pudo verificar reCAPTCHA con Google')
+    }
+
+    const resultado = await response.json()
+
+    return resultado.success === true
+}
+
 const login = async (req, res) => {
     try {
-        const { email, password, tipo } = req.body;
+        const { email, password, tipo, recaptchaToken } = req.body;
 
         if (!email || !password || !tipo) {
             return res.status(400).json({
                 mensaje: 'Email, contraseña y tipo son obligatorios'
+            });
+        }
+        if (!recaptchaToken) {
+    return res.status(400).json({
+        mensaje: 'Debés completar la verificación reCAPTCHA'
+    });
+}
+
+        const captchaValido = await verificarRecaptcha(recaptchaToken);
+
+        if (!captchaValido) {
+            return res.status(401).json({
+                mensaje: 'La verificación reCAPTCHA no es válida'
             });
         }
 
