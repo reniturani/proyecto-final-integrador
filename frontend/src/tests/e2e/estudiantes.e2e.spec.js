@@ -1,4 +1,3 @@
-
 import { test, expect } from '@playwright/test'
 import pg from 'pg'
 
@@ -15,6 +14,14 @@ const pool = new Pool({
             ? false
             : { rejectUnauthorized: false },
 })
+
+async function completarRecaptcha(page) {
+    const captchaFrame = page.frameLocator('iframe[src*="recaptcha/api2/anchor"]')
+    const checkbox = captchaFrame.locator('#recaptcha-anchor')
+    await expect(checkbox).toBeVisible({ timeout: 10000 })
+    await checkbox.click()
+    await expect(checkbox).toHaveAttribute('aria-checked', 'true', { timeout: 10000 })
+}
 
 test.describe.serial('Entidad Estudiantes - Tests End-to-End (E2E)', () => {
     const timestamp = Date.now()
@@ -162,6 +169,7 @@ test.describe.serial('Entidad Estudiantes - Tests End-to-End (E2E)', () => {
         await page.locator('#password').fill(passwordEstudiante)
         await page.locator('#confirmarPassword').fill(passwordEstudiante)
 
+        await completarRecaptcha(page)
         await page.getByRole('button', { name: 'Crear cuenta' }).click()
 
         await expect(
@@ -190,6 +198,7 @@ test.describe.serial('Entidad Estudiantes - Tests End-to-End (E2E)', () => {
         await page.locator('input[type="email"]').fill(emailEstudiante)
         await page.locator('input[type="password"]').fill(passwordEstudiante)
 
+        await completarRecaptcha(page)
         await page.getByRole('button', {
             name: 'Ingresar',
             exact: true,
@@ -218,6 +227,7 @@ test.describe.serial('Entidad Estudiantes - Tests End-to-End (E2E)', () => {
         await page.locator('input[type="email"]').fill(emailEstudiante)
         await page.locator('input[type="password"]').fill(passwordEstudiante)
 
+        await completarRecaptcha(page)
         await page.getByRole('button', {
             name: 'Ingresar',
             exact: true,
@@ -311,6 +321,7 @@ test.describe.serial('Entidad Estudiantes - Tests End-to-End (E2E)', () => {
         await page.locator('input[type="email"]').fill(adminEmail)
         await page.locator('input[type="password"]').fill(adminPassword)
 
+        await completarRecaptcha(page)
         await page.getByRole('button', {
             name: 'Ingresar',
             exact: true,

@@ -1,7 +1,7 @@
 import { render, screen, fireEvent, waitFor, act } from '@testing-library/react'
 import { describe, test, expect, vi, beforeEach, afterEach } from 'vitest'
 
-import RegistroProfesor from '../../pages/RegistroProfesor' 
+import RegistroProfesor from '../../pages/RegistroProfesor'
 import PerfilProfesor from '../../pages/PerfilProfesor'
 import Profesores from '../../pages/Profesores'
 
@@ -14,7 +14,26 @@ const mockApiFetch = vi.fn()
 const mockAutoTable = vi.fn()
 const mockWriteFile = vi.fn()
 
-vi.mock('../../services/materias', () => ({
+vi.mock('react-google-recaptcha', async () => {
+    const React = await import('react')
+    const MockReCAPTCHA = React.forwardRef(function MockReCAPTCHA({ onChange }, ref) {
+        React.useImperativeHandle(ref, () => ({
+        reset: vi.fn(),
+        }))
+        return (
+        <button
+            type="button"
+            data-testid="mock-recaptcha"
+            onClick={() => onChange && onChange('token-captcha-mock')}
+        >
+            Completar reCAPTCHA
+        </button>
+        )
+    })
+    return { default: MockReCAPTCHA }
+    })
+
+    vi.mock('../../services/materias', () => ({
     obtenerMaterias: (...args) => mockObtenerMaterias(...args),
     }))
 
@@ -38,7 +57,7 @@ vi.mock('../../services/materias', () => ({
         save: vi.fn(),
         }
     }),
-}))
+    }))
 
     vi.mock('jspdf-autotable', () => ({
     default: (...args) => mockAutoTable(...args),
@@ -69,6 +88,38 @@ vi.mock('../../services/materias', () => ({
     })
 
     describe('RegistroProfesor.jsx', () => {
+        test('impide el envío si no se completa el reCAPTCHA', async () => {
+        render(<RegistroProfesor onNavegar={vi.fn()} />)
+
+        await screen.findByText('Análisis Matemático I')
+
+        fireEvent.change(screen.getByLabelText('Nombre'), { target: { value: 'Laura' } })
+        fireEvent.change(screen.getByLabelText('Apellido'), { target: { value: 'Gómez' } })
+        fireEvent.change(screen.getByLabelText('Correo electrónico'), {
+            target: { value: 'laura@profy.com' },
+        })
+        fireEvent.change(screen.getByLabelText('Modalidad de enseñanza'), {
+            target: { value: 'Virtual' },
+        })
+        fireEvent.change(screen.getByLabelText('Precio por hora'), { target: { value: '5000' } })
+        fireEvent.change(screen.getByLabelText('Presentación profesional'), {
+            target: {
+            value: 'Profesora universitaria con amplia experiencia en clases virtuales.',
+            },
+        })
+        fireEvent.change(screen.getByLabelText('Contraseña'), { target: { value: 'clave1234' } })
+        fireEvent.change(screen.getByLabelText('Confirmar contraseña'), {
+            target: { value: 'clave1234' },
+        })
+
+        fireEvent.click(screen.getByRole('button', { name: 'Crear cuenta' }))
+
+        expect(await screen.findByRole('alert')).toHaveTextContent(
+            'Por favor, completa el captcha.'
+        )
+        expect(mockCrearProfesor).not.toHaveBeenCalled()
+        })
+
         test('impide el envío si no hay materias seleccionadas y muestra alerta', async () => {
         render(<RegistroProfesor onNavegar={vi.fn()} />)
 
@@ -93,6 +144,7 @@ vi.mock('../../services/materias', () => ({
             target: { value: 'clave1234' },
         })
 
+        fireEvent.click(screen.getByTestId('mock-recaptcha'))
         fireEvent.click(screen.getByRole('button', { name: 'Crear cuenta' }))
 
         expect(await screen.findByRole('alert')).toHaveTextContent(
@@ -131,6 +183,7 @@ vi.mock('../../services/materias', () => ({
             target: { value: 'clave1234' },
         })
 
+        fireEvent.click(screen.getByTestId('mock-recaptcha'))
         fireEvent.click(screen.getByRole('button', { name: 'Crear cuenta' }))
 
         await waitFor(() => {
@@ -141,6 +194,7 @@ vi.mock('../../services/materias', () => ({
                 email: 'laura@profy.com',
                 precio_hora: 5500,
                 materias: [2],
+                recaptchaToken: 'token-captcha-mock',
             })
             )
         })
@@ -305,4 +359,4 @@ vi.mock('../../services/materias', () => ({
         confirmSpy.mockRestore()
         })
     })
-    })
+})
