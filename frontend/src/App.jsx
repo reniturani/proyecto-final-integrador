@@ -20,25 +20,25 @@ import './App.css'
 import './styles/registros.css';
 import './styles/perfiles.css';
 
+const obtenerResetTokenInicial = () => {
+  const params = new URLSearchParams(window.location.search)
+  return params.get('resetToken') || ''
+}
 
 function App() {
-  const [paginaActual, setPaginaActual] = useState('Bienvenida')
-  const [menuAbierto, setMenuAbierto] = useState(false)
-  const [perfilActual, setPerfilActual] = useState(null)
-  const [tokenRecuperacion, setTokenRecuperacion] = useState('')
-  const [perfilCargando, setPerfilCargando] = useState(false)
-  const [mensajeVerificacion, setMensajeVerificacion] = useState('')
+const [paginaActual, setPaginaActual] = useState(() =>
+  obtenerResetTokenInicial() ? 'Restablecer contraseña' : 'Bienvenida'
+)
+const [menuAbierto, setMenuAbierto] = useState(false)
+const [perfilActual, setPerfilActual] = useState(null)
+const [tokenRecuperacion, setTokenRecuperacion] = useState(obtenerResetTokenInicial)
+const [mensajeVerificacion, setMensajeVerificacion] = useState('')
 
 useEffect(() => {
   const params = new URLSearchParams(window.location.search)
-  const resetToken = params.get('resetToken')
   const verifyToken = params.get('verifyToken')
 
-    if (resetToken) {
-    setTokenRecuperacion(resetToken)
-    setPaginaActual('Restablecer contraseña')
-    return
-  }
+  if (params.get('resetToken')) return
 
   if (verifyToken) {
     params.delete('verifyToken')
@@ -74,21 +74,19 @@ const cargarPerfil = async () => {
 
     if (!token || !rol || !id) return
 
-    setPerfilCargando(true)
-
     try {
       if (rol === 'estudiante') {
-        const perfil = await apiFetch(`/api/estudiantes/${id}`)
+      const perfil = await apiFetch(`/api/estudiantes/${id}`)
 
-        setPerfilActual({
-          ...perfil,
-          rol: 'estudiante',
-          materias: Array.isArray(perfil.materias)
-            ? perfil.materias
-            : [],
-          presentacion: perfil.presentacion || ''
-        })
+      return {
+        ...perfil,
+        rol: 'estudiante',
+        materias: Array.isArray(perfil.materias)
+          ? perfil.materias
+          : [],
+        presentacion: perfil.presentacion || ''
       }
+    }
 
       if (rol === 'profesor') {
         const [perfil, respuestaMaterias] = await Promise.all([
@@ -96,7 +94,7 @@ const cargarPerfil = async () => {
           apiFetch(`/api/profesores/${id}/materias?pagina=1&limite=100`)
         ])
 
-        setPerfilActual({
+        return({
           ...perfil,
           rol: 'profesor',
           presentacion: perfil.descripcion || '',
@@ -126,13 +124,14 @@ const cargarPerfil = async () => {
       }
     } catch (error) {
       console.error('Error al recuperar el perfil:', error)
-    } finally {
-      setPerfilCargando(false)
-    }
+      return null
+  }
   }
 
   useEffect(() => {
-    cargarPerfil()
+    cargarPerfil().then((perfil) => {
+      if (perfil) setPerfilActual(perfil)
+    })
   }, [])
 
   useEffect(() => {
@@ -167,7 +166,9 @@ const cargarPerfil = async () => {
           if (rol === 'administrador') {
             setPaginaActual('Estadísticas')
           } else {
-            cargarPerfil()
+            cargarPerfil().then((perfil) => {
+              if (perfil) setPerfilActual(perfil)
+            })
             setPaginaActual('Aprender')
           }
         }, 50)
