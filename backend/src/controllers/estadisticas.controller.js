@@ -45,7 +45,7 @@ const obtenerEstadisticas = async (req, res) => {
 
         const profesoresPorMateria = {};
         for (const mat of materias) {
-            const asociados = mat.Profesors || mat.profesores || [];
+            const asociados = mat.Profesors || mat.Profesor || mat.profesores || [];
             profesoresPorMateria[mat.nombre] = asociados.length;
         }
 

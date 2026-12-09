@@ -10,9 +10,7 @@ import {
     Legend
 } from 'chart.js'
 import { Bar, Pie } from 'react-chartjs-2'
-import { obtenerMaterias } from '../services/materias'
-import { obtenerEstudiantes } from '../services/estudiantes'
-import { obtenerProfesores as obtenerProfesoresServicio } from '../services/profesores'
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000'
 
 ChartJS.register(
     CategoryScale,
@@ -41,54 +39,27 @@ function Dashboard({ onNavegar }) {
             setCargando(true)
             setError('')
             try {
-                const [resProfesores, resMaterias, resEstudiantes] = await Promise.all([
-                    obtenerProfesoresServicio({ pagina: 1, limite: 1000 }),
-                    obtenerMaterias({ pagina: 1, limite: 100 }),
-                    obtenerEstudiantes({ pagina: 1, limite: 1 })
-                ])
-                //const resProfesores = await respuestaProf.json() dejamos de usar fetch 
-                const listaProfesores = resProfesores.datos || []
-                const listaMaterias = resMaterias.datos || []
-                const totalProf = resProfesores.totalRegistros ?? listaProfesores.length
-                const totalMat = resMaterias.totalRegistros || listaMaterias.length
-                const totalEst = resEstudiantes.totalRegistros || 0
-
-                let sumaPrecios = 0
-                const conteoModalidades = { Virtual: 0, Presencial: 0, Mixta: 0 }
-                const conteoMaterias = {}
-
-                listaMaterias.forEach((mat) => {
-                    conteoMaterias[mat.nombre] = 0
-                })
-
-                listaProfesores.forEach((prof) => {
-                    sumaPrecios += Number(prof.precio_hora || 0)
-
-                    const modalidad = prof.modalidad === 'Híbrida' ? 'Mixta' : prof.modalidad
-                    if (modalidad && conteoModalidades[modalidad] !== undefined) {
-                        conteoModalidades[modalidad] += 1
+                const token = localStorage.getItem('token')
+                const respuesta = await fetch(`${API_URL}/api/estadisticas`, {
+                    headers: {
+                        'Content-Type': 'application/json',
+                        ...(token ? { Authorization: `Bearer ${token}` } : {})
                     }
-
-                    const materiasProf = prof.Materia || prof.Materias || prof.materias || []
-                    materiasProf.forEach((mat) => {
-                        const nombreMateria = typeof mat === 'object' ? mat.nombre : null
-                        if (nombreMateria) {
-                            conteoMaterias[nombreMateria] = (conteoMaterias[nombreMateria] || 0) + 1
-                        }
-                    })
                 })
 
-                const promedio = listaProfesores.length > 0 
-                    ? Math.round(sumaPrecios / listaProfesores.length) 
-                    : 0
+                if (!respuesta.ok) {
+                    throw new Error('Error al obtener estadísticas')
+                }
+
+                const data = await respuesta.json()
 
                 setEstadisticas({
-                    totalProfesores: totalProf,
-                    totalMaterias: totalMat,
-                    totalEstudiantes: totalEst,
-                    precioPromedio: promedio,
-                    modalidades: conteoModalidades,
-                    profesoresPorMateria: conteoMaterias
+                    totalProfesores: data.totalProfesores ?? 0,
+                    totalMaterias: data.totalMaterias ?? 0,
+                    totalEstudiantes: data.totalEstudiantes ?? 0,
+                    precioPromedio: data.precioPromedio ?? 0,
+                    modalidades: data.modalidades ?? {},
+                    profesoresPorMateria: data.profesoresPorMateria ?? {}
                 })
             } catch (err) {
                 console.error(err)
