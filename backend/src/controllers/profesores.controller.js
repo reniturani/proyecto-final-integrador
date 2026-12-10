@@ -90,12 +90,16 @@ const obtenerProfesores = async (req, res) => {
             }
         }
 
+        const criterioOrden = (sortBy === 'nombre' || sortBy === 'apellido')
+            ? [fn('TRANSLATE', fn('LOWER', col(`Profesor.${sortBy}`)), 'áéíóúüñ', 'aeiouun'), order.toUpperCase()]
+            : [sortBy, order.toUpperCase()];
+
         // ejecuta la consulta con findAndCountAll (trae los datos y el total de registros)
         const { count, rows } = await Profesor.findAndCountAll({
             where: whereCondition,
             limit: limit,
             offset: offset,
-            order: [[sortBy, order.toUpperCase()]], // ordenamiento
+            order: [criterioOrden], // ordenamiento
             attributes: { exclude: ['password'] },
             distinct: true,
             include: materiaEncontrada ? [

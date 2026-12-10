@@ -52,13 +52,16 @@ const obtenerMaterias = async (req, res) => {
         ]
     }
     : {};
+        const criterioOrden = (orden === 'nombre' || orden === 'descripcion')
+            ? [fn('TRANSLATE', fn('LOWER', col(orden)), 'áéíóúüñ', 'aeiouun'), direccion]
+            : [orden, direccion];
             
         // obtenemos las materias y la cantidad total
         const { count, rows } = await Materia.findAndCountAll({
             where,
             limit: limite,
             offset: (pagina - 1) * limite,
-            order: [[orden, direccion]]
+            order: [criterioOrden],
         });
 
         // respondemos con los datos y la información de paginación

@@ -74,9 +74,16 @@ describe('Entidad Materias - Tests de Integración Backend (/api/materias)', () 
 
             expect(opcionesConsulta.limit).toBe(5);
             expect(opcionesConsulta.offset).toBe(5);
-            expect(opcionesConsulta.order).toEqual([
-                ['nombre', 'DESC']
-            ]);
+            expect(opcionesConsulta.order).toHaveLength(1);
+            expect(opcionesConsulta.order[0][0]).toMatchObject({
+                fn: 'TRANSLATE',
+                args: [
+                    { fn: 'LOWER', args: [{ col: 'nombre' }] },
+                    'áéíóúüñ',
+                    'aeiouun'
+                ]
+            });
+            expect(opcionesConsulta.order[0][1]).toBe('DESC');
             expect(opcionesConsulta.where).toBeDefined();
         });
 
