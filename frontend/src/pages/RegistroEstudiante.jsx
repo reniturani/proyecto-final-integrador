@@ -123,6 +123,9 @@ useEffect(() => {
 
     } catch (error) {
         setError(error.message || 'No se pudo registrar el estudiante.')
+
+        setCaptchaToken(null)
+        captchaRef.current?.reset()
     } finally {
         setCargando(false)
     }
