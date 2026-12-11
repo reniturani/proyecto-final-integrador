@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react'
-import jsPDF from 'jspdf' 
+import jsPDF from 'jspdf'
 import autoTable from 'jspdf-autotable'
 import * as XLSX from 'xlsx'
 
@@ -12,6 +12,32 @@ import {
 
 import { obtenerMaterias as obtenerMateriasServicio } from '../services/materias'
 import { apiFetch } from '../services/api'
+import { obtenerInstituciones } from '../services/instituciones'
+import {
+    obtenerCarrerasPorInstitucion,
+    obtenerInstitucionesPorCarrera
+} from '../services/carrerasPorInstitucion'
+
+const crearFormacionInicial = () => ({
+    universitario: {
+        seleccionado: false,
+        titulo: '',
+        institucion: '',
+        carrera: ''
+    },
+    terciario: {
+        seleccionado: false,
+        titulo: '',
+        institucion: '',
+        carrera: ''
+    },
+    cursos: {
+        seleccionado: false,
+        titulo: '',
+        institucion: '',
+        carrera: ''
+    }
+})
 
     function Profesores() {
     // estados para los datos y la tabla
@@ -42,8 +68,83 @@ import { apiFetch } from '../services/api'
     precio_hora: '',
     modalidad: 'Virtual',
     ubicacion: '',
-    materias: []
+    materias: [],
+    formacion: crearFormacionInicial()
     })
+
+    const [institucionesSugeridas, setInstitucionesSugeridas] = useState([])
+    const [carrerasSugeridas, setCarrerasSugeridas] = useState([])
+    const [tipoInstitucionActiva, setTipoInstitucionActiva] = useState(null)
+
+    const obtenerOpcionesCarrera = (nombreInstitucion) => {
+        const oferta = obtenerCarrerasPorInstitucion(nombreInstitucion)
+        if (!oferta) return []
+        return [
+            ...(oferta.grado || []),
+            ...(oferta.pregrado || []),
+            ...(oferta.profesorados || []),
+            ...(oferta.ciclos || []),
+            ...(oferta.posgrado || []),
+            ...(oferta.diplomaturas || [])
+        ]
+    }
+
+    const manejarCambioInstitucion = (e, tipo) => {
+        const valor = e.target.value
+        setFormData((previo) => ({
+            ...previo,
+            formacion: {
+                ...previo.formacion,
+                [tipo]: { ...previo.formacion[tipo], institucion: valor }
+            }
+        }))
+        setTipoInstitucionActiva(tipo)
+        setInstitucionesSugeridas(obtenerInstituciones(valor))
+    }
+
+    const manejarCambioCarrera = (e, tipo) => {
+        const valor = e.target.value
+        setFormData((previo) => ({
+            ...previo,
+            formacion: {
+                ...previo.formacion,
+                [tipo]: { ...previo.formacion[tipo], carrera: valor, titulo: valor, institucion: '' }
+            }
+        }))
+        setInstitucionesSugeridas([])
+        setCarrerasSugeridas(obtenerInstitucionesPorCarrera(valor))
+        setTipoInstitucionActiva(tipo)
+    }
+
+    const manejarSeleccionInstitucion = (institucion, tipo) => {
+        const carreras = obtenerOpcionesCarrera(institucion.nombre)
+        setFormData((previo) => {
+            const carreraActual = previo.formacion[tipo].carrera || previo.formacion[tipo].titulo || ''
+            const normalizar = (texto) =>
+                texto.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim()
+            const carreraBuscada = normalizar(carreraActual)
+            const carreraEncontrada = carreraBuscada
+                ? carreras.find((c) => normalizar(c) === carreraBuscada) ||
+                carreras.find((c) => normalizar(c).includes(carreraBuscada))
+                : null
+
+            return {
+                ...previo,
+                formacion: {
+                    ...previo.formacion,
+                    [tipo]: {
+                        ...previo.formacion[tipo],
+                        institucion: institucion.nombre,
+                        carrera: carreraEncontrada || carreraActual,
+                        titulo: carreraEncontrada || previo.formacion[tipo].titulo
+                    }
+                }
+            }
+        })
+        setInstitucionesSugeridas([])
+        setCarrerasSugeridas([])
+        setTipoInstitucionActiva(null)
+    }
 
     // Obtener la lista de profesores desde el servicio mock (datos en memoria). En un futuro integra conexion con el backend
     const obtenerProfesores = useCallback(async () => {
@@ -217,7 +318,21 @@ const exportarExcel = async () => {
     // manejo del formulario (abrir y cargar datos)
     const abrirFormularioCrear = () => {
         setProfesorEditando(null)
-        setFormData({ nombre: '', apellido: '', email: '', password: '', descripcion: '', precio_hora: '', modalidad: 'Virtual', ubicacion: '', materias: [] })
+        setFormData({
+            nombre: '',
+            apellido: '',
+            email: '',
+            password: '',
+            descripcion: '',
+            precio_hora: '',
+            modalidad: 'Virtual',
+            ubicacion: '',
+            materias: [],
+            formacion: crearFormacionInicial()
+        })
+        setInstitucionesSugeridas([])
+        setCarrerasSugeridas([])
+        setTipoInstitucionActiva(null)
         setErrorFormulario('')
         setMostrarFormulario(true)
     }
@@ -230,6 +345,17 @@ const exportarExcel = async () => {
             ? profesor.materias.map((m) => Number(typeof m === 'object' ? m.id_materia : m))
             : []
 
+        const base = crearFormacionInicial()
+        const f = typeof profesor.formacion === 'string'
+            ? (() => { try { return JSON.parse(profesor.formacion) } catch { return null } })()
+            : profesor.formacion
+
+        const formacionCargada = {
+            universitario: { ...base.universitario, ...(f?.universitario || {}), carrera: f?.universitario?.carrera || f?.universitario?.titulo || '' },
+            terciario: { ...base.terciario, ...(f?.terciario || {}), carrera: f?.terciario?.carrera || f?.terciario?.titulo || '' },
+            cursos: { ...base.cursos, ...(f?.cursos || {}), carrera: f?.cursos?.carrera || f?.cursos?.titulo || '' }
+        }
+
         setFormData({
             nombre: profesor.nombre || '',
             apellido: profesor.apellido || '',
@@ -241,8 +367,12 @@ const exportarExcel = async () => {
                 : '',
             modalidad: profesor.modalidad || 'Virtual',
             ubicacion: profesor.ubicacion || '',
-            materias: materiasIniciales
+            materias: materiasIniciales,
+            formacion: formacionCargada
         })
+        setInstitucionesSugeridas([])
+        setCarrerasSugeridas([])
+        setTipoInstitucionActiva(null)
         setMostrarFormulario(true)
 
         try {
@@ -443,108 +573,462 @@ const eliminarProfesor = async (id) => {
             Página Siguiente
             </button>
         </div>
-
-        {/* ventana de edicion*/}
-        {mostrarFormulario && (
-            <div style={{ position: 'fixed', top: 0, left: 0, width: '100vw', height: '100vh', background: 'rgba(0,0,0,0.6)', display: 'flex', justifyContent: 'center', alignItems: 'center', zIndex: 1000, overflowY: 'auto', padding: '20px' }}>
-            <div style={{ background: 'white', padding: '32px', borderRadius: 'var(--radius-card)', width: '100%', maxWidth: '600px', maxHeight: '90vh', overflowY: 'auto', boxShadow: '0 10px 25px rgba(0,0,0,0.2)' }}>
                 
-                <h3 style={{ marginTop: 0, borderBottom: '2px solid var(--color-border)', paddingBottom: '12px', marginBottom: '20px' }}>
-                {profesorEditando ? 'Visualización y Edición del Registro' : 'Alta de Nuevo Profesor'}
-                </h3>
-                
-                {errorFormulario && (
-                <div style={{ color: 'var(--color-terracotta)', background: '#ffe9e9', padding: '12px', borderRadius: '6px', fontSize: '14px', marginBottom: '20px', border: '1px solid var(--color-terracotta)' }}>
-                    {errorFormulario}
-                </div>
-                )}
+                {/* ventana de edicion */}
+            {mostrarFormulario && (
+                <div
+                    style={{
+                        position: 'fixed',
+                        top: 0,
+                        left: 0,
+                        width: '100vw',
+                        height: '100vh',
+                        background: 'rgba(0,0,0,0.6)',
+                        display: 'flex',
+                        justifyContent: 'center',
+                        alignItems: 'center',
+                        zIndex: 1000,
+                        overflowY: 'auto',
+                        padding: '20px'
+                    }}
+                >
+                    <div
+                        style={{
+                            background: 'white',
+                            padding: '32px',
+                            borderRadius: 'var(--radius-card)',
+                            width: '100%',
+                            maxWidth: '600px',
+                            maxHeight: '90vh',
+                            overflowY: 'auto',
+                            boxShadow: '0 10px 25px rgba(0,0,0,0.2)'
+                        }}
+                    >
+                        <h3
+                            style={{
+                                marginTop: 0,
+                                borderBottom: '2px solid var(--color-border)',
+                                paddingBottom: '12px',
+                                marginBottom: '20px'
+                            }}
+                        >
+                            {profesorEditando ? 'Visualización y Edición del Registro' : 'Alta de Nuevo Profesor'}
+                        </h3>
 
-                <form onSubmit={guardarProfesor} style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
-                
-                <div style={{ gridColumn: '1 / 2' }}>
-                    <label style={{ display: 'block', fontSize: '13px', fontWeight: 'bold', marginBottom: '4px' }}>Nombre</label>
-                    <input type="text" value={formData.nombre} onChange={(e) => setFormData({...formData, nombre: e.target.value})} required style={{ width: '100%', padding: '10px', borderRadius: '4px', border: '1px solid #ccc', boxSizing: 'border-box' }} />
-                </div>
+                        {errorFormulario && (
+                            <div
+                                style={{
+                                    color: 'var(--color-terracotta)',
+                                    background: '#ffe9e9',
+                                    padding: '12px',
+                                    borderRadius: '6px',
+                                    fontSize: '14px',
+                                    marginBottom: '20px',
+                                    border: '1px solid var(--color-terracotta)'
+                                }}
+                            >
+                                {errorFormulario}
+                            </div>
+                        )}
 
-                <div style={{ gridColumn: '2 / 3' }}>
-                    <label style={{ display: 'block', fontSize: '13px', fontWeight: 'bold', marginBottom: '4px' }}>Apellido</label>
-                    <input type="text" value={formData.apellido} onChange={(e) => setFormData({...formData, apellido: e.target.value})} required style={{ width: '100%', padding: '10px', borderRadius: '4px', border: '1px solid #ccc', boxSizing: 'border-box' }} />
-                </div>
-
-                <div style={{ gridColumn: '1 / 3' }}>
-                    <label style={{ display: 'block', fontSize: '13px', fontWeight: 'bold', marginBottom: '4px' }}>Correo Electrónico</label>
-                    <input type="email" value={formData.email} onChange={(e) => setFormData({...formData, email: e.target.value})} required style={{ width: '100%', padding: '10px', borderRadius: '4px', border: '1px solid #ccc', boxSizing: 'border-box' }} />
-                </div>
-
-                <div style={{ gridColumn: '1 / 3' }}>
-                    <label style={{ display: 'block', fontSize: '13px', fontWeight: 'bold', marginBottom: '4px' }}>
-                    Contraseña de Acceso {profesorEditando && <span style={{color: 'gray', fontWeight: 'normal'}}>(Dejar en blanco para conservar la actual)</span>}
-                    </label>
-                    <input type="password" placeholder="********" value={formData.password} onChange={(e) => setFormData({...formData, password: e.target.value})} {...(!profesorEditando && { required: true })} style={{ width: '100%', padding: '10px', borderRadius: '4px', border: '1px solid #ccc', boxSizing: 'border-box' }} />
-                </div>
-
-                <div style={{ gridColumn: '1 / 3' }}>
-                    <label style={{ display: 'block', fontSize: '13px', fontWeight: 'bold', marginBottom: '4px' }}>Descripción / Perfil Profesional</label>
-                    <textarea rows="3" value={formData.descripcion} onChange={(e) => setFormData({...formData, descripcion: e.target.value})} required style={{ width: '100%', padding: '10px', borderRadius: '4px', border: '1px solid #ccc', boxSizing: 'border-box', resize: 'vertical' }} />
-                </div>
-
-                <div style={{ gridColumn: '1 / 2' }}>
-                    <label style={{ display: 'block', fontSize: '13px', fontWeight: 'bold', marginBottom: '4px' }}>Modalidad de Clases</label>
-                    <select value={formData.modalidad} onChange={(e) => setFormData({...formData, modalidad: e.target.value})} style={{ width: '100%', padding: '10px', borderRadius: '4px', border: '1px solid #ccc', boxSizing: 'border-box' }}>
-                    <option value="Virtual">Virtual</option>
-                    <option value="Presencial">Presencial</option>
-                    <option value="Mixta">Mixta</option>
-                    </select>
-                </div>
-
-                <div style={{ gridColumn: '2 / 3' }}>
-                    <label style={{ display: 'block', fontSize: '13px', fontWeight: 'bold', marginBottom: '4px' }}>Tarifa por Hora ($)</label>
-                    <input type="number" step="1" min="0" value={formData.precio_hora} onChange={(e) => setFormData({...formData, precio_hora: e.target.value})} required style={{ width: '100%', padding: '10px', borderRadius: '4px', border: '1px solid #ccc', boxSizing: 'border-box' }} />
-                </div>
-
-                <div style={{ gridColumn: '1 / 3' }}>
-                    <label style={{ display: 'block', fontSize: '13px', fontWeight: 'bold', marginBottom: '4px' }}>Ubicación Física / Zona</label>
-                    <input type="text" placeholder="Ej: Centro, Bahía Blanca" value={formData.ubicacion} onChange={(e) => setFormData({...formData, ubicacion: e.target.value})} style={{ width: '100%', padding: '10px', borderRadius: '4px', border: '1px solid #ccc', boxSizing: 'border-box' }} />
-                </div>
-
-                <div style={{ gridColumn: '1 / 3', background: '#f8f9fa', padding: '16px', borderRadius: '4px', border: '1px solid var(--color-border)' }}>
-                    <label style={{ display: 'block', fontSize: '13px', fontWeight: 'bold', marginBottom: '12px' }}>Materias que dicta</label>
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))', gap: '12px' }}>
-                        {materiasDisponibles.map(materia => (
-                            <label key={materia.id_materia} style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '14px', cursor: 'pointer' }}>
-                                <input 
-                                    type="checkbox"
-                                    checked={formData.materias.map(Number).includes(Number(materia.id_materia))}
-                                    onChange={(e) => {
-                                        const id = Number(materia.id_materia);
-                                        const seleccionadas = e.target.checked 
-                                            ? [...formData.materias.map(Number), id]
-                                            : formData.materias.map(Number).filter(m => m !== id);
-                                        setFormData({ ...formData, materias: seleccionadas });
-                                    }}
-                                    style={{ cursor: 'pointer' }}
+                        <form onSubmit={guardarProfesor} style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
+                            <div style={{ gridColumn: '1 / 2' }}>
+                                <label style={{ display: 'block', fontSize: '13px', fontWeight: 'bold', marginBottom: '4px' }}>
+                                    Nombre
+                                </label>
+                                <input
+                                    type="text"
+                                    value={formData.nombre}
+                                    onChange={(e) => setFormData({ ...formData, nombre: e.target.value })}
+                                    required
+                                    style={{ width: '100%', padding: '10px', borderRadius: '4px', border: '1px solid #ccc', boxSizing: 'border-box' }}
                                 />
-                                {materia.nombre}
-                            </label>
-                        ))}
+                            </div>
+
+                            <div style={{ gridColumn: '2 / 3' }}>
+                                <label style={{ display: 'block', fontSize: '13px', fontWeight: 'bold', marginBottom: '4px' }}>
+                                    Apellido
+                                </label>
+                                <input
+                                    type="text"
+                                    value={formData.apellido}
+                                    onChange={(e) => setFormData({ ...formData, apellido: e.target.value })}
+                                    required
+                                    style={{ width: '100%', padding: '10px', borderRadius: '4px', border: '1px solid #ccc', boxSizing: 'border-box' }}
+                                />
+                            </div>
+
+                            <div style={{ gridColumn: '1 / 3' }}>
+                                <label style={{ display: 'block', fontSize: '13px', fontWeight: 'bold', marginBottom: '4px' }}>
+                                    Correo Electrónico
+                                </label>
+                                <input
+                                    type="email"
+                                    value={formData.email}
+                                    onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                                    required
+                                    style={{ width: '100%', padding: '10px', borderRadius: '4px', border: '1px solid #ccc', boxSizing: 'border-box' }}
+                                />
+                            </div>
+
+                            <div style={{ gridColumn: '1 / 3' }}>
+                                <label style={{ display: 'block', fontSize: '13px', fontWeight: 'bold', marginBottom: '4px' }}>
+                                    Contraseña de Acceso{' '}
+                                    {profesorEditando && (
+                                        <span style={{ color: 'gray', fontWeight: 'normal' }}>
+                                            (Dejar en blanco para conservar la actual)
+                                        </span>
+                                    )}
+                                </label>
+                                <input
+                                    type="password"
+                                    placeholder="********"
+                                    value={formData.password}
+                                    onChange={(e) => setFormData({ ...formData, password: e.target.value })}
+                                    {...(!profesorEditando && { required: true })}
+                                    style={{ width: '100%', padding: '10px', borderRadius: '4px', border: '1px solid #ccc', boxSizing: 'border-box' }}
+                                />
+                            </div>
+
+                            <div style={{ gridColumn: '1 / 3' }}>
+                                <label style={{ display: 'block', fontSize: '13px', fontWeight: 'bold', marginBottom: '4px' }}>
+                                    Descripción / Perfil Profesional
+                                </label>
+                                <textarea
+                                    rows="3"
+                                    value={formData.descripcion}
+                                    onChange={(e) => setFormData({ ...formData, descripcion: e.target.value })}
+                                    required
+                                    style={{
+                                        width: '100%',
+                                        padding: '10px',
+                                        borderRadius: '4px',
+                                        border: '1px solid #ccc',
+                                        boxSizing: 'border-box',
+                                        resize: 'vertical'
+                                    }}
+                                />
+                            </div>
+
+                            <div style={{ gridColumn: '1 / 2' }}>
+                                <label style={{ display: 'block', fontSize: '13px', fontWeight: 'bold', marginBottom: '4px' }}>
+                                    Modalidad de Clases
+                                </label>
+                                <select
+                                    value={formData.modalidad}
+                                    onChange={(e) => setFormData({ ...formData, modalidad: e.target.value })}
+                                    style={{ width: '100%', padding: '10px', borderRadius: '4px', border: '1px solid #ccc', boxSizing: 'border-box' }}
+                                >
+                                    <option value="Virtual">Virtual</option>
+                                    <option value="Presencial">Presencial</option>
+                                    <option value="Mixta">Mixta</option>
+                                </select>
+                            </div>
+
+                            <div style={{ gridColumn: '2 / 3' }}>
+                                <label style={{ display: 'block', fontSize: '13px', fontWeight: 'bold', marginBottom: '4px' }}>
+                                    Tarifa por Hora ($)
+                                </label>
+                                <input
+                                    type="number"
+                                    step="1"
+                                    min="0"
+                                    value={formData.precio_hora}
+                                    onChange={(e) => setFormData({ ...formData, precio_hora: e.target.value })}
+                                    required
+                                    style={{ width: '100%', padding: '10px', borderRadius: '4px', border: '1px solid #ccc', boxSizing: 'border-box' }}
+                                />
+                            </div>
+
+                            <div style={{ gridColumn: '1 / 3' }}>
+                                <label style={{ display: 'block', fontSize: '13px', fontWeight: 'bold', marginBottom: '4px' }}>
+                                    Ubicación Física / Zona
+                                </label>
+                                <input
+                                    type="text"
+                                    placeholder="Ej: Centro, Bahía Blanca"
+                                    value={formData.ubicacion}
+                                    onChange={(e) => setFormData({ ...formData, ubicacion: e.target.value })}
+                                    style={{ width: '100%', padding: '10px', borderRadius: '4px', border: '1px solid #ccc', boxSizing: 'border-box' }}
+                                />
+                            </div>
+
+                            <div
+                                style={{
+                                    gridColumn: '1 / 3',
+                                    background: '#f8f9fa',
+                                    padding: '16px',
+                                    borderRadius: '4px',
+                                    border: '1px solid var(--color-border)'
+                                }}
+                            >
+                                <label style={{ display: 'block', fontSize: '13px', fontWeight: 'bold', marginBottom: '12px' }}>
+                                    Materias que dicta
+                                </label>
+                                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))', gap: '12px' }}>
+                                    {materiasDisponibles.map((materia) => (
+                                        <label
+                                            key={materia.id_materia}
+                                            style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '14px', cursor: 'pointer' }}
+                                        >
+                                            <input
+                                                type="checkbox"
+                                                checked={formData.materias.map(Number).includes(Number(materia.id_materia))}
+                                                onChange={(e) => {
+                                                    const id = Number(materia.id_materia)
+                                                    const seleccionadas = e.target.checked
+                                                        ? [...formData.materias.map(Number), id]
+                                                        : formData.materias.map(Number).filter((m) => m !== id)
+                                                    setFormData({ ...formData, materias: seleccionadas })
+                                                }}
+                                                style={{ cursor: 'pointer' }}
+                                            />
+                                            {materia.nombre}
+                                        </label>
+                                    ))}
+                                </div>
+                            </div>
+
+                            <div
+                                style={{
+                                    gridColumn: '1 / 3',
+                                    background: '#f8f9fa',
+                                    padding: '16px',
+                                    borderRadius: '4px',
+                                    border: '1px solid var(--color-border)'
+                                }}
+                            >
+                                <label style={{ display: 'block', fontSize: '13px', fontWeight: 'bold', marginBottom: '12px' }}>
+                                    Formación académica
+                                </label>
+
+                                {[
+                                    { id: 'universitario', nombre: 'Título universitario' },
+                                    { id: 'terciario', nombre: 'Título terciario' },
+                                    { id: 'cursos', nombre: 'Cursos realizados' }
+                                ].map((tipo) => (
+                                    <div key={tipo.id} style={{ marginBottom: '12px' }}>
+                                        <label
+                                            style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '14px', cursor: 'pointer' }}
+                                        >
+                                            <input
+                                                type="checkbox"
+                                                checked={formData.formacion[tipo.id].seleccionado}
+                                                onChange={(e) => {
+                                                    setFormData((previo) => ({
+                                                        ...previo,
+                                                        formacion: {
+                                                            ...previo.formacion,
+                                                            [tipo.id]: {
+                                                                ...previo.formacion[tipo.id],
+                                                                seleccionado: e.target.checked
+                                                            }
+                                                        }
+                                                    }))
+                                                }}
+                                                style={{ cursor: 'pointer' }}
+                                            />
+                                            {tipo.nombre}
+                                        </label>
+
+                                        {formData.formacion[tipo.id].seleccionado && (
+                                            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginTop: '8px', paddingLeft: '24px' }}>
+                                                {obtenerOpcionesCarrera(formData.formacion[tipo.id].institucion).length > 0 ? (
+                                                    <select
+                                                        value={formData.formacion[tipo.id].carrera}
+                                                        onChange={(e) => {
+                                                            setFormData((previo) => ({
+                                                                ...previo,
+                                                                formacion: {
+                                                                    ...previo.formacion,
+                                                                    [tipo.id]: {
+                                                                        ...previo.formacion[tipo.id],
+                                                                        carrera: e.target.value,
+                                                                        titulo: e.target.value
+                                                                    }
+                                                                }
+                                                            }))
+                                                        }}
+                                                        required
+                                                        style={{
+                                                            width: '100%',
+                                                            padding: '10px',
+                                                            borderRadius: '4px',
+                                                            border: '1px solid #ccc',
+                                                            boxSizing: 'border-box',
+                                                            background: 'white'
+                                                        }}
+                                                    >
+                                                        <option value="">Seleccioná tu carrera</option>
+                                                        {obtenerOpcionesCarrera(formData.formacion[tipo.id].institucion).map(
+                                                            (carrera, indice) => (
+                                                                <option key={indice} value={carrera}>
+                                                                    {carrera}
+                                                                </option>
+                                                            )
+                                                        )}
+                                                    </select>
+                                                ) : (
+                                                    <input
+                                                        type="text"
+                                                        placeholder="Nombre del título, carrera o curso"
+                                                        value={formData.formacion[tipo.id].titulo}
+                                                        onChange={(e) => manejarCambioCarrera(e, tipo.id)}
+                                                        required
+                                                        style={{
+                                                            width: '100%',
+                                                            padding: '10px',
+                                                            borderRadius: '4px',
+                                                            border: '1px solid #ccc',
+                                                            boxSizing: 'border-box'
+                                                        }}
+                                                    />
+                                                )}
+
+                                                <div style={{ position: 'relative' }}>
+                                                    <input
+                                                        type="text"
+                                                        placeholder="Universidad o institución"
+                                                        value={formData.formacion[tipo.id].institucion}
+                                                        onChange={(e) => manejarCambioInstitucion(e, tipo.id)}
+                                                        required
+                                                        style={{
+                                                            width: '100%',
+                                                            padding: '10px',
+                                                            borderRadius: '4px',
+                                                            border: '1px solid #ccc',
+                                                            boxSizing: 'border-box'
+                                                        }}
+                                                    />
+
+                                                    {tipoInstitucionActiva === tipo.id &&
+                                                        institucionesSugeridas.length > 0 && (
+                                                            <div
+                                                                style={{
+                                                                    position: 'absolute',
+                                                                    top: '100%',
+                                                                    left: 0,
+                                                                    right: 0,
+                                                                    background: 'white',
+                                                                    border: '1px solid #ccc',
+                                                                    borderRadius: '4px',
+                                                                    maxHeight: '160px',
+                                                                    overflowY: 'auto',
+                                                                    zIndex: 10,
+                                                                    boxShadow: '0 4px 10px rgba(0,0,0,0.1)'
+                                                                }}
+                                                            >
+                                                                {institucionesSugeridas.map((institucion, indice) => (
+                                                                    <button
+                                                                        key={indice}
+                                                                        type="button"
+                                                                        onMouseDown={(e) => {
+                                                                            e.preventDefault()
+                                                                            manejarSeleccionInstitucion(institucion, tipo.id)
+                                                                            setCarrerasSugeridas([])
+                                                                        }}
+                                                                        style={{
+                                                                            display: 'block',
+                                                                            width: '100%',
+                                                                            textAlign: 'left',
+                                                                            padding: '8px 12px',
+                                                                            border: 'none',
+                                                                            background: 'white',
+                                                                            cursor: 'pointer',
+                                                                            borderBottom: '1px solid #eee'
+                                                                        }}
+                                                                    >
+                                                                        {institucion.nombre}
+                                                                    </button>
+                                                                ))}
+                                                            </div>
+                                                        )}
+
+                                                    {tipoInstitucionActiva === tipo.id &&
+                                                        carrerasSugeridas.length > 0 && (
+                                                            <div
+                                                                style={{
+                                                                    position: 'absolute',
+                                                                    top: '100%',
+                                                                    left: 0,
+                                                                    right: 0,
+                                                                    background: 'white',
+                                                                    border: '1px solid #ccc',
+                                                                    borderRadius: '4px',
+                                                                    maxHeight: '160px',
+                                                                    overflowY: 'auto',
+                                                                    zIndex: 10,
+                                                                    boxShadow: '0 4px 10px rgba(0,0,0,0.1)'
+                                                                }}
+                                                            >
+                                                                {carrerasSugeridas.map((institucion, indice) => (
+                                                                    <button
+                                                                        key={indice}
+                                                                        type="button"
+                                                                        onMouseDown={(e) => {
+                                                                            e.preventDefault()
+                                                                            manejarSeleccionInstitucion(institucion, tipo.id)
+                                                                            setCarrerasSugeridas([])
+                                                                        }}
+                                                                        style={{
+                                                                            display: 'block',
+                                                                            width: '100%',
+                                                                            textAlign: 'left',
+                                                                            padding: '8px 12px',
+                                                                            border: 'none',
+                                                                            background: 'white',
+                                                                            cursor: 'pointer',
+                                                                            borderBottom: '1px solid #eee'
+                                                                        }}
+                                                                    >
+                                                                        {institucion.nombre}
+                                                                    </button>
+                                                                ))}
+                                                            </div>
+                                                        )}
+                                                </div>
+                                            </div>
+                                        )}
+                                    </div>
+                                ))}
+                            </div>
+
+                            {/* Botones del formulario */}
+                            <div
+                                style={{
+                                    gridColumn: '1 / 3',
+                                    display: 'flex',
+                                    justifyContent: 'flex-end',
+                                    gap: '12px',
+                                    marginTop: '20px',
+                                    borderTop: '1px solid var(--color-border)',
+                                    paddingTop: '16px'
+                                }}
+                            >
+                                <button
+                                    type="button"
+                                    onClick={() => setMostrarFormulario(false)}
+                                    style={{
+                                        padding: '10px 20px',
+                                        borderRadius: 'var(--radius-button)',
+                                        border: '1px solid var(--color-border)',
+                                        cursor: 'pointer',
+                                        background: '#f5f5f5',
+                                        fontWeight: 'bold'
+                                    }}
+                                >
+                                    Descartar Cambios
+                                </button>
+                                <button type="submit" className="btn-primario" style={{ padding: '10px 24px' }}>
+                                    {profesorEditando ? 'Actualizar Registro' : 'Confirmar Alta'}
+                                </button>
+                            </div>
+                        </form>
                     </div>
                 </div>
-                
-                {/* Botones del formulario */}
-                <div style={{ gridColumn: '1 / 3', display: 'flex', justifyContent: 'flex-end', gap: '12px', marginTop: '20px', borderTop: '1px solid var(--color-border)', paddingTop: '16px' }}>
-                    <button type="button" onClick={() => setMostrarFormulario(false)} style={{ padding: '10px 20px', borderRadius: 'var(--radius-button)', border: '1px solid var(--color-border)', cursor: 'pointer', background: '#f5f5f5', fontWeight: 'bold' }}>
-                    Descartar Cambios
-                    </button>
-                    <button type="submit" className="btn-primario" style={{ padding: '10px 24px' }}>
-                    {profesorEditando ? 'Actualizar Registro' : 'Confirmar Alta'}
-                    </button>
-                </div>
-                </form>
-            </div>
-            </div>
-        )}
-
+            )}
         </div>
     )
-    }
-    export default Profesores
+}
+
+export default Profesores
