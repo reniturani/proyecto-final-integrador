@@ -131,7 +131,46 @@ function Aprender({ perfilActual }) { //function Aprender
                     <div className="profesores-lista">
                         {profesores.map((profesor) => {
                             const materiasProfesor =
-                                profesor.Materias || profesor.materias || [] //hasta aca
+                                profesor.Materias || profesor.materias || [] 
+                                const formacionObj =
+                                typeof profesor.formacion === 'string'
+                                    ? (() => {
+                                            try {
+                                                return JSON.parse(profesor.formacion)
+                                            } catch {
+                                                return null
+                                            }
+                                        })()
+                                    : profesor.formacion
+
+                            const etiquetasFormacion = {
+                                universitario: 'Universitario',
+                                terciario: 'Terciario',
+                                cursos: 'Curso'
+                            }
+
+                            const itemsFormacion = ['universitario', 'terciario', 'cursos']
+                                .map((tipo) => {
+                                    const item = formacionObj?.[tipo]
+                                    if (!item || item.seleccionado === false) return null
+
+                                    const estudio = (item.titulo || item.carrera || '').trim()
+                                    const institucion = (item.institucion || '').trim()
+
+                                    if (!estudio && !institucion) return null
+
+                                    const detalle =
+                                        estudio && institucion
+                                            ? `${estudio} — ${institucion}`
+                                            : estudio || institucion
+
+                                    return {
+                                        tipo,
+                                        etiqueta: etiquetasFormacion[tipo],
+                                        detalle
+                                    }
+                                })
+                                .filter(Boolean)
 
                                 const asunto = `Consulta por clases de ${materiaSeleccionada || 'una materia'}`
                                 const cuerpo = `Hola ${profesor.nombre},
@@ -187,6 +226,14 @@ function Aprender({ perfilActual }) { //function Aprender
                                                 {profesor.modalidad}
                                             </p>
                                         )}
+
+                                        {itemsFormacion.length > 0 &&
+                                            itemsFormacion.map((item) => (
+                                                <p key={item.tipo}>
+                                                    <strong>Formación ({item.etiqueta}):</strong>{' '}
+                                                    {item.detalle}
+                                                </p>
+                                            ))}
 
                                         {profesor.precio_hora != null && (
                                             <p>
