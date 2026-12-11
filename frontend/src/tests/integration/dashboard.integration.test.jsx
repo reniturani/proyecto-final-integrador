@@ -1,113 +1,83 @@
+import { render, screen } from '@testing-library/react'
+import { describe, test, expect, vi, beforeEach, afterEach } from 'vitest'
+import Dashboard from '../../pages/Dashboard'
 
-    import { render, screen, waitFor } from '@testing-library/react'
-    import { describe, test, expect, vi, beforeEach } from 'vitest'
-    import Dashboard from '../../pages/Dashboard'
+const mockFetch = vi.fn()
 
-    const {
-    mockObtenerMaterias,
-    mockObtenerEstudiantes,
-    mockObtenerProfesores,
-    } = vi.hoisted(() => ({
-    mockObtenerMaterias: vi.fn(),
-    mockObtenerEstudiantes: vi.fn(),
-    mockObtenerProfesores: vi.fn(),
-    }))
-
-    vi.mock('../../services/materias', () => ({
-    obtenerMaterias: mockObtenerMaterias,
-    }))
-
-    vi.mock('../../services/estudiantes', () => ({
-    obtenerEstudiantes: mockObtenerEstudiantes,
-    }))
-
-    vi.mock('../../services/profesores', () => ({
-    obtenerProfesores: mockObtenerProfesores,
-    }))
-
-    vi.mock('react-chartjs-2', () => ({
+vi.mock('react-chartjs-2', () => ({
     Bar: ({ data }) => (
         <div data-testid="grafico-barras">
-        {JSON.stringify(data)}
+            {JSON.stringify(data)}
         </div>
     ),
     Pie: ({ data }) => (
         <div data-testid="grafico-torta">
-        {JSON.stringify(data)}
+            {JSON.stringify(data)}
         </div>
     ),
-    }))
+}))
 
-    describe('Dashboard.jsx - Panel de administración', () => {
+describe('Dashboard.jsx - Panel de administración', () => {
     beforeEach(() => {
         vi.clearAllMocks()
+        vi.stubGlobal('fetch', mockFetch)
+        localStorage.setItem('token', 'token-admin-test')
 
-        mockObtenerProfesores.mockResolvedValue({
-        totalRegistros: 2,
-        datos: [
-            {
-            precio_hora: 1000,
-            modalidad: 'Virtual',
-            Materias: [{ nombre: 'Matemática' }],
-            },
-            {
-            precio_hora: 2000,
-            modalidad: 'Híbrida',
-            Materias: [{ nombre: 'Matemática' }, { nombre: 'Inglés' }],
-            },
-        ],
+        mockFetch.mockResolvedValue({
+            ok: true,
+            json: async () => ({
+                totalProfesores: 2,
+                totalMaterias: 3,
+                totalEstudiantes: 8,
+                precioPromedio: 1500,
+                modalidades: {
+                    Virtual: 1,
+                    Presencial: 0,
+                    Mixta: 1,
+                },
+                profesoresPorMateria: {
+                    Matemática: 2,
+                    Inglés: 1,
+                    Historia: 0,
+                },
+            }),
         })
+    })
 
-        mockObtenerMaterias.mockResolvedValue({
-        totalRegistros: 3,
-        datos: [
-            { nombre: 'Matemática' },
-            { nombre: 'Inglés' },
-            { nombre: 'Historia' },
-        ],
-        })
-
-        mockObtenerEstudiantes.mockResolvedValue({
-        totalRegistros: 8,
-        datos: [],
-        })
+    afterEach(() => {
+        localStorage.clear()
+        vi.unstubAllGlobals()
     })
 
     test('muestra las estadísticas generales del sistema', async () => {
         render(<Dashboard onNavegar={vi.fn()} />)
 
         expect(await screen.findByText('Profesores activos'))
-        .toBeInTheDocument()
+            .toBeInTheDocument()
 
         expect(screen.getByText('2')).toBeInTheDocument()
         expect(screen.getByText('3')).toBeInTheDocument()
         expect(screen.getByText('8')).toBeInTheDocument()
         expect(screen.getByText('$1500')).toBeInTheDocument()
 
-        expect(mockObtenerProfesores).toHaveBeenCalledWith({
-        pagina: 1,
-        limite: 1000,
-        })
-
-        expect(mockObtenerMaterias).toHaveBeenCalledWith({
-        pagina: 1,
-        limite: 100,
-        })
-
-        expect(mockObtenerEstudiantes).toHaveBeenCalledWith({
-        pagina: 1,
-        limite: 1,
-        })
+        expect(mockFetch).toHaveBeenCalledWith(
+            expect.stringMatching(/\/api\/estadisticas$/),
+            expect.objectContaining({
+                headers: expect.objectContaining({
+                    Authorization: 'Bearer token-admin-test',
+                }),
+            })
+        )
     })
 
     test('muestra los gráficos con los datos de materias y modalidades', async () => {
         render(<Dashboard onNavegar={vi.fn()} />)
 
         expect(await screen.findByTestId('grafico-barras'))
-        .toBeInTheDocument()
+            .toBeInTheDocument()
 
         expect(screen.getByTestId('grafico-torta'))
-        .toBeInTheDocument()
+            .toBeInTheDocument()
 
         const graficoBarras = screen.getByTestId('grafico-barras')
         const graficoTorta = screen.getByTestId('grafico-torta')
@@ -121,14 +91,20 @@
     })
 
     test('muestra un mensaje cuando no hay profesores por materia', async () => {
-        mockObtenerProfesores.mockResolvedValue({
-            totalRegistros: 0,
-            datos: [],
-        })
-
-        mockObtenerMaterias.mockResolvedValue({
-            totalRegistros: 0,
-            datos: [],
+        mockFetch.mockResolvedValueOnce({
+            ok: true,
+            json: async () => ({
+                totalProfesores: 0,
+                totalMaterias: 0,
+                totalEstudiantes: 0,
+                precioPromedio: 0,
+                modalidades: {
+                    Virtual: 0,
+                    Presencial: 0,
+                    Mixta: 0,
+                },
+                profesoresPorMateria: {},
+            }),
         })
 
         render(<Dashboard onNavegar={vi.fn()} />)
@@ -138,19 +114,19 @@
         ).toBeInTheDocument()
 
         expect(screen.getByTestId('grafico-torta')).toBeInTheDocument()
-        })
+    })
 
     test('muestra un error si falla la carga de estadísticas', async () => {
-        mockObtenerProfesores.mockRejectedValue(
-        new Error('Error de conexión')
+        mockFetch.mockRejectedValueOnce(
+            new Error('Error de conexión')
         )
 
         render(<Dashboard onNavegar={vi.fn()} />)
 
         expect(
-        await screen.findByRole('alert')
+            await screen.findByRole('alert')
         ).toHaveTextContent(
-        'No se pudieron cargar algunas estadísticas del sistema.'
+            'No se pudieron cargar algunas estadísticas del sistema.'
         )
     })
 

@@ -1,5 +1,11 @@
 const Materia = require("../models/materias.js");
-const { Op } = require("sequelize");
+const { Op, fn, col, where: sqlWhere } = require("sequelize");
+
+const normalizarTexto = (texto) =>
+    texto
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .toLowerCase();
 
 // GET: obtener todas las materias 
 // con paginacion, busqueda por nombre o descripcion, y ordenamiento
@@ -14,7 +20,7 @@ const obtenerMaterias = async (req, res) => {
 
         // obtenemos el texto que se quiere buscar
         const buscar = req.query.buscar?.trim() || '';
-
+        const buscarNormalizado = normalizarTexto(buscar);
         // definimos los campos permitidos para ordenar
         const camposOrden = [
             'id_materia',
@@ -32,21 +38,30 @@ const obtenerMaterias = async (req, res) => {
             : 'ASC';
 
         // buscamos por nombre o descripción
-        const where = buscar
-            ? {
-                [Op.or]: [
-                    { nombre: { [Op.iLike]: `%${buscar}%` } },
-                    { descripcion: { [Op.iLike]: `%${buscar}%` } }
-                ]
-            }
-            : {};
+        const where = buscarNormalizado
+    ? {
+        [Op.or]: [
+            sqlWhere(
+                fn("TRANSLATE", fn("LOWER", col("nombre")), "áéíóúüñ", "aeiouun"),
+                { [Op.like]: `%${buscarNormalizado}%` }
+            ),
+            sqlWhere(
+                fn("TRANSLATE", fn("LOWER", col("descripcion")), "áéíóúüñ", "aeiouun"),
+                { [Op.like]: `%${buscarNormalizado}%` }
+            )
+        ]
+    }
+    : {};
+        const criterioOrden = (orden === 'nombre' || orden === 'descripcion')
+            ? [fn('TRANSLATE', fn('LOWER', col(orden)), 'áéíóúüñ', 'aeiouun'), direccion]
+            : [orden, direccion];
             
         // obtenemos las materias y la cantidad total
         const { count, rows } = await Materia.findAndCountAll({
             where,
             limit: limite,
             offset: (pagina - 1) * limite,
-            order: [[orden, direccion]]
+            order: [criterioOrden],
         });
 
         // respondemos con los datos y la información de paginación
