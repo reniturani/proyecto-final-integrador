@@ -112,6 +112,9 @@ function Login({ onNavegar, mensajeVerificacion }) {
             localStorage.removeItem('usuarioId')
 
             setError(err.message || 'No se pudo iniciar sesión.')
+
+            setCaptchaToken(null)
+            captchaRef.current?.reset()
         } finally {
             setCargando(false)
         }

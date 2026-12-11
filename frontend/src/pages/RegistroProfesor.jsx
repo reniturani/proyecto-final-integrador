@@ -447,12 +447,15 @@ try {
             setCaptchaToken(null)
             captchaRef.current?.reset()
 
-} catch (error) {
-    setError(error.message || 'No se pudo crear la cuenta.')
+    } catch (error) {
+        setError(error.message || 'No se pudo crear la cuenta.')
 
-} finally {
-    setCargando(false)
-}
+        setCaptchaToken(null)
+        captchaRef.current?.reset()
+
+    } finally {
+        setCargando(false)
+    }
     }
 
     return (
