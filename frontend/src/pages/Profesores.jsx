@@ -45,7 +45,6 @@ import { apiFetch } from '../services/api'
     materias: []
     })
 
-    // Obtener la lista de profesores desde el servicio mock (datos en memoria). En un futuro integra conexion con el backend
     const obtenerProfesores = useCallback(async () => {
     setCargando(true)
 
@@ -102,8 +101,7 @@ import { apiFetch } from '../services/api'
 // Generar PDF
 const exportarPDF = async () => {
     try {
-        // Obtener todos los profesores desde el servicio mock,
-        // aplicando los filtros y el ordenamiento actuales.
+        
         const respuesta = await obtenerProfesoresServicio({
             pagina: 1,
             limite: 1000,
