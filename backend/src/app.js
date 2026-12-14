@@ -11,6 +11,7 @@ const profesorMateriaRoutes = require('./routes/profesorMateria.routes');
 const estudianteRoutes = require('./routes/estudiante.routes');
 const authRoutes = require('./routes/auth.routes'); 
 const passwordResetRoutes = require('./routes/passwordReset.routes');
+const estadisticasRoutes = require('./routes/estadisticas.routes');
 
 const app = express();
 app.use(express.json());
@@ -22,25 +23,26 @@ app.use('/api', profesorMateriaRoutes);
 app.use('/api/estudiantes', estudianteRoutes);
 app.use('/api/auth', authRoutes); 
 app.use('/api/auth', passwordResetRoutes);
+app.use('/api/estadisticas', estadisticasRoutes);
 
 app.get('/', (req, res) => {
     res.send('Backend funcionando');
 });
 
-sequelize.authenticate()
-    .then(() => {
-        console.log('Base de datos conectada correctamente');
-        return sequelize.sync();
-    })
-    .then(() => {
-        console.log('Tablas creadas correctamente');
+if (require.main === module) {
+    sequelize.authenticate()
+        .then(() => {
+            console.log('Base de datos conectada correctamente');
 
-        const PORT = process.env.PORT || 3000;
-        
-        app.listen(3000, () => {
-            console.log('Servidor corriendo en http://localhost:3000');
+            const PORT = process.env.PORT || 3000;
+
+            app.listen(PORT, () => {
+                console.log(`Servidor corriendo en http://localhost:${PORT}`);
+            });
+        })
+        .catch((error) => {
+            console.error('Error al conectar con la base de datos:', error);
         });
-    })
-    .catch((error) => {
-        console.error('Error:', error);
-    });
+}
+
+module.exports = app;

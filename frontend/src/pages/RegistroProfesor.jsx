@@ -1,11 +1,12 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect,useRef } from 'react'
 import { obtenerMaterias } from '../services/materias'
 import { obtenerInstituciones } from '../services/instituciones'
 import {
     obtenerCarrerasPorInstitucion,
     obtenerInstitucionesPorCarrera
 } from '../services/carrerasPorInstitucion'
-
+import { crearProfesor } from '../services/profesores'
+import ReCAPTCHA from 'react-google-recaptcha'
 
 function RegistroProfesor({ onNavegar }) {
     const [formulario, setFormulario] = useState({
@@ -16,6 +17,7 @@ function RegistroProfesor({ onNavegar }) {
         confirmarPassword: '',
         materias: [],
         modalidad: '',
+        precio_hora: '',
         presentacion: '',
         formacion: {
             universitario: {
@@ -47,6 +49,9 @@ function RegistroProfesor({ onNavegar }) {
     const [materiasDisponibles, setMateriasDisponibles] = useState([])
     const [error, setError] = useState('')
     const [mensaje, setMensaje] = useState('')
+    const [cargando, setCargando] = useState(false)
+    const captchaRef = useRef(null)
+    const [captchaToken, setCaptchaToken] = useState(null)
 
     useEffect(() => {
         async function cargarMaterias() {
@@ -83,11 +88,11 @@ function RegistroProfesor({ onNavegar }) {
             .trim()
     }
     const formatearNombre = (texto) => {
-    return texto
-        .trim()
-        .toLowerCase()
-        .replace(/\b\p{L}/gu, (letra) => letra.toUpperCase());
-};
+        return texto
+            .trim()
+            .toLowerCase()
+            .replace(/(^|[\s'-])(\p{L})/gu, (_, separador, letra) => separador + letra.toUpperCase());
+    };
 
 const validarFormacion = (texto) => {
     const valor = texto.trim();
@@ -237,12 +242,31 @@ const carreraEncontrada = carreraBuscada
     ]
 }   
 
-    const manejarEnvio = (e) => {
+    const manejarEnvio = async (e) => {
         e.preventDefault()
         setError('')
         setMensaje('')
+        if (!captchaToken) {
+            setError('Por favor, completa el captcha.')
+            return
+        }
+
         if (formulario.materias.length === 0) {
             setError('Tenes que seleccionar al menos una materia para registrarte como profesor.')
+            return
+        }
+        if (formulario.password.length < 8) {
+            setError('La contraseña debe tener al menos 8 caracteres.')
+            return
+        }
+
+        if (formulario.password !== formulario.confirmarPassword) {
+            setError('Las contraseñas no coinciden.')
+            return
+        }
+
+        if (Number(formulario.precio_hora) <= 0) {
+            setError('El precio por hora debe ser mayor a cero.')
             return
         }
 
@@ -291,7 +315,11 @@ const palabrasPresentacion =
     presentacion.match(/[a-záéíóúüñ]+/gi) || []
 
 const conectoresCortos = ['a', 'y', 'o', 'e', 'u']
-const abreviaturasPermitidas = ['sql', 'html', 'css', 'pc', 'etc']
+const abreviaturasPermitidas = [
+    'sql', 'mysql', 'html', 'css', 'js', 'ts', 'php',
+    'db', 'xml', 'http', 'https', 'jwt', 'orm', 'mvc',
+    'tdd', 'bdd', 'ux', 'ui', 'pc', 'etc'
+]
 
 const palabrasInvalidas = palabrasPresentacion.filter(palabra => {
     const palabraNormalizada = palabra.toLowerCase()
@@ -361,20 +389,73 @@ if (palabrasPresentacion.length < 5 || palabrasInvalidas.length > 0) {
         return
         }
 }
-        localStorage.setItem('usuarioRol', 'profesor')
+        setCargando(true)
 
-        onNavegar('Mi perfil', {
-            nombre: formatearNombre(formulario.nombre),
-            apellido: formatearNombre(formulario.apellido),
-            email: formulario.email,
-            materias: formulario.materias,
-            modalidad: formulario.modalidad,
-            presentacion: formulario.presentacion,
-            formacion: formulario.formacion,
-            tieneExperiencia: formulario.tieneExperiencia,
-            detalleExperiencia: formulario.detalleExperiencia,
-            rol: 'profesor'
-        })
+try {
+            await crearProfesor({
+                nombre: formatearNombre(formulario.nombre),
+                apellido: formatearNombre(formulario.apellido),
+                email: formulario.email.trim().toLowerCase(),
+                password: formulario.password,
+                descripcion: formulario.presentacion.trim(),
+                precio_hora: Number(formulario.precio_hora),
+                modalidad: formulario.modalidad,
+                materias: formulario.materias,
+                formacion: formulario.formacion,
+                tiene_experiencia: formulario.tieneExperiencia,
+                detalle_experiencia: formulario.detalleExperiencia.trim(),
+                recaptchaToken: captchaToken
+            })
+
+            setMensaje('¡Tu cuenta de profesor fue creada correctamente! Ya podés iniciar sesión.')
+            setFormulario({
+                nombre: '',
+                apellido: '',
+                email: '',
+                password: '',
+                confirmarPassword: '',
+                materias: [],
+                modalidad: '',
+                precio_hora: '',
+                presentacion: '',
+                formacion: {
+                    universitario: {
+                        seleccionado: false,
+                        titulo: '',
+                        institucion: '',
+                        carrera: ''
+                    },
+                    terciario: {
+                        seleccionado: false,
+                        titulo: '',
+                        institucion: '',
+                        carrera: ''
+                    },
+                    cursos: {
+                        seleccionado: false,
+                        titulo: '',
+                        institucion: '',
+                        carrera: ''
+                    }
+                },
+                tieneExperiencia: null,
+                detalleExperiencia: ''
+            })
+            setInstitucionesSugeridas([])
+            setCarrerasSugeridas([])
+            setTipoInstitucionActiva(null)
+            setCaptchaToken(null)
+            captchaRef.current?.reset()
+
+    } catch (error) {
+        setError(error.message || 'No se pudo crear la cuenta.')
+
+        setCaptchaToken(null)
+        captchaRef.current?.reset()
+
+    } finally {
+        setCargando(false)
+    }
     }
 
     return (
@@ -478,6 +559,21 @@ if (palabrasPresentacion.length < 5 || palabrasInvalidas.length > 0) {
                             <option value="Mixta">Mixta</option>
                         </select>
                     </div>
+
+                <div className="registro-campo registro-campo-completo">
+                <label htmlFor="precio_hora">Precio por hora</label>
+                <input
+                    id="precio_hora"
+                    name="precio_hora"
+                    type="number"
+                    min="1"
+                    step="1"
+                    value={formulario.precio_hora}
+                    onChange={manejarCambio}
+                    placeholder="Ej.: 5000"
+                    required
+                />
+                </div>
 
                     <div className="registro-campo registro-campo-completo">
                         <label htmlFor="presentacion">
@@ -728,12 +824,25 @@ if (palabrasPresentacion.length < 5 || palabrasInvalidas.length > 0) {
                             {mensaje}
                         </p>
                     )}
+                    <div style={{
+                        display: 'flex',
+                        justifyContent: 'center',
+                        marginTop: '20px'
+                    }}>
+                        <ReCAPTCHA
+                            ref={captchaRef}
+                            sitekey={import.meta.env.VITE_RECAPTCHA_SITE_KEY}
+                            onChange={(token) => setCaptchaToken(token)}
+                            onExpired={() => setCaptchaToken(null)}
+                        />
+                    </div>
 
                     <button
                         type="submit"
                         className="btn-primario registro-boton"
+                        disabled={cargando}
                     >
-                        Crear cuenta de profesor
+                        {cargando ? 'Registrando...' : 'Crear cuenta'}
                     </button>
 
                     <p className="registro-pie">
