@@ -203,8 +203,7 @@ const crearFormacionInicial = () => ({
 // Generar PDF
 const exportarPDF = async () => {
     try {
-        // Obtener todos los profesores desde el servicio mock,
-        // aplicando los filtros y el ordenamiento actuales.
+        
         const respuesta = await obtenerProfesoresServicio({
             pagina: 1,
             limite: 1000,

@@ -406,11 +406,6 @@ try {
             )}
           </form>
         </section>
-
-        <p className="perfil-nota">
-          Los cambios se mantienen temporalmente mientras la aplicación
-          está abierta. Todavía no se guardan permanentemente.
-        </p>
       </div>
     </div>
   )
