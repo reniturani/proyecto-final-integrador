@@ -2,8 +2,18 @@ const Profesor = require('../models/profesores.js');
 const Materia = require('../models/materias.js');
 const ProfesorMateria = require('../models/profesorMateria.js');
 const bcrypt = require('bcrypt');
-const { Op } = require('sequelize'); 
+const { Op, fn, col, where: sqlWhere } = require('sequelize');
+const crypto = require('crypto');
+const jwt = require('jsonwebtoken');
+const { enviarCorreoVerificacion } = require('../services/email.service');
 
+const normalizarTexto = (texto) =>
+    texto
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase();
+
+// GET: obtener todos los profesores (con paginacion, busqueda por nombre, filtrado por modalidad y materia, y ordenamiento)
 // GET: obtener todos los profesores (con paginacion, busqueda por nombre, filtrado por modalidad y materia, y ordenamiento)
 const obtenerProfesores = async (req, res) => {
     try {
@@ -20,59 +30,82 @@ const obtenerProfesores = async (req, res) => {
 
         let whereCondition = {};
         
-        // validar y aplicar filtro de modalidad
+        // validar y aplicar filtro de modalidad (ignorando mayúsculas y tildes)
         if (modalidad !== undefined) {
             if (!modalidad.trim()) {
                 return res.status(400).json({ mensaje: 'La modalidad no puede estar vacía' });
             }
-            if (!await Profesor.findOne({ where: { modalidad } })) {
+            const modalidadNormalizada = normalizarTexto(modalidad.trim());
+            const profesorConModalidad = await Profesor.findOne({
+                attributes: ['modalidad'],
+                where: sqlWhere(
+                    fn('TRANSLATE', fn('LOWER', col('modalidad')), 'áéíóúüñ', 'aeiouun'),
+                    modalidadNormalizada
+                )
+            });
+            if (!profesorConModalidad) {
                 return res.status(404).json({ mensaje: 'La modalidad no existe' });
             }
-            whereCondition.modalidad = modalidad;
+            whereCondition.modalidad = profesorConModalidad.modalidad;
         }
 
-        // Búsqueda inteligente por nombre y/o apellido
-        if (nombre) {
-            const termino = nombre.trim();
-            
+        // Búsqueda inteligente por nombre y/o apellido (ignorando mayúsculas y tildes)
+        if (nombre && nombre.trim()) {
+            const termino = normalizarTexto(nombre.trim());
+            const coincideSinTildes = (campo, valor) =>
+                sqlWhere(
+                    fn('TRANSLATE', fn('LOWER', col(campo)), 'áéíóúüñ', 'aeiouun'),
+                    { [Op.like]: `%${valor}%` }
+                );
+
             if (termino.includes(' ')) {
-                // si escribieron con espacio..
-                const partes = termino.split(' ');
+                const partes = termino.split(/\s+/);
                 whereCondition[Op.and] = [
-                    { nombre: { [Op.like]: `%${partes[0]}%` } },
-                    { apellido: { [Op.like]: `%${partes[1]}%` } }
+                    coincideSinTildes('Profesor.nombre', partes[0]),
+                    coincideSinTildes('Profesor.apellido', partes[1])
                 ];
             } else {
-                // si buscaron una sola palabra..
                 whereCondition[Op.or] = [
-                    { nombre: { [Op.like]: `%${termino}%` } },
-                    { apellido: { [Op.like]: `%${termino}%` } }
+                    coincideSinTildes('Profesor.nombre', termino),
+                    coincideSinTildes('Profesor.apellido', termino)
                 ];
             }
         }
 
-        // validamos que la materia exista si la enviaron
+        // validamos que la materia exista si la enviaron (ignorando mayúsculas y tildes)
+        let materiaEncontrada = null;
         if (materia !== undefined) {
             if (!materia.trim()) {
                 return res.status(400).json({ mensaje: 'La materia no puede estar vacía' });
             }
-            if (!await Materia.findOne({ where: { nombre: materia } })) {
+            const materiaNormalizada = normalizarTexto(materia.trim());
+            materiaEncontrada = await Materia.findOne({
+                where: sqlWhere(
+                    fn('TRANSLATE', fn('LOWER', col('nombre')), 'áéíóúüñ', 'aeiouun'),
+                    materiaNormalizada
+                )
+            });
+            if (!materiaEncontrada) {
                 return res.status(404).json({ mensaje: 'La materia no existe' });
             }
         }
+
+        const criterioOrden = (sortBy === 'nombre' || sortBy === 'apellido')
+            ? [fn('TRANSLATE', fn('LOWER', col(`Profesor.${sortBy}`)), 'áéíóúüñ', 'aeiouun'), order.toUpperCase()]
+            : [sortBy, order.toUpperCase()];
 
         // ejecuta la consulta con findAndCountAll (trae los datos y el total de registros)
         const { count, rows } = await Profesor.findAndCountAll({
             where: whereCondition,
             limit: limit,
             offset: offset,
-            order: [[sortBy, order.toUpperCase()]], // ordenamiento
+            order: [criterioOrden], // ordenamiento
             attributes: { exclude: ['password'] },
             distinct: true,
-            include: materia ? [
+            include: materiaEncontrada ? [
                 {
                     model: Materia,
-                    where: { nombre: materia },
+                    where: { nombre: materiaEncontrada.nombre },
                     through: { attributes: [] }
                 }
             ] : [
@@ -128,7 +161,7 @@ const obtenerProfesorPorId = async (req, res) => {
 // POST: crear un nuevo profesor
 const crearProfesor = async (req, res) => {
     try {
-        const { nombre, apellido, email, password, descripcion, precio_hora, modalidad, ubicacion, foto_url, materias } = req.body;
+        const { nombre, apellido, email, password, descripcion, precio_hora, modalidad, ubicacion, foto_url, materias, formacion, tiene_experiencia, detalle_experiencia } = req.body;
 
         // validacion basica
         if (!nombre || !apellido || !email || !password || !descripcion || !precio_hora || !modalidad) {
@@ -144,9 +177,35 @@ const crearProfesor = async (req, res) => {
         const salt = await bcrypt.genSalt(10);
         const hashedPassword = await bcrypt.hash(password, salt);
 
+        let creadoPorAdmin = false;
+        const authHeader = req.headers.authorization;
+        if (authHeader && authHeader.startsWith('Bearer ')) {
+            try {
+                const decoded = jwt.verify(authHeader.split(' ')[1], process.env.JWT_SECRET);
+                creadoPorAdmin = decoded?.tipo === 'administrador';
+            } catch {
+                creadoPorAdmin = false;
+            }
+        }
+
+        const tokenVerificacion = creadoPorAdmin ? null : crypto.randomBytes(32).toString('hex');
+
         // guardar en la base de datos
         const nuevoProfesor = await Profesor.create({
-            nombre, apellido, email, password: hashedPassword, descripcion, precio_hora, modalidad, ubicacion, foto_url
+            nombre,
+            apellido,
+            email,
+            password: hashedPassword,
+            descripcion,
+            precio_hora,
+            modalidad,
+            ubicacion,
+            foto_url,
+            formacion,
+            tiene_experiencia,
+            detalle_experiencia,
+            verificado: creadoPorAdmin,
+            token_verificacion: tokenVerificacion
         });
 
         if (materias && Array.isArray(materias) && materias.length > 0) {
@@ -156,8 +215,16 @@ const crearProfesor = async (req, res) => {
             }));
             await ProfesorMateria.bulkCreate(vinculaciones);
         }
+
+        if (!creadoPorAdmin) {
+            await enviarCorreoVerificacion({
+                email: nuevoProfesor.email,
+                nombre: nuevoProfesor.nombre,
+                token: tokenVerificacion
+            });
+        }
         res.status(201).json({ 
-            mensaje: 'Profesor creado con éxito', 
+            mensaje: 'Profesor registrado con éxito. Revisá tu correo electrónico para verificar tu cuenta.', 
             profesor: { id_profesor: nuevoProfesor.id_profesor, nombre: nuevoProfesor.nombre, email: nuevoProfesor.email } 
         });
     } catch (error) {
@@ -173,7 +240,7 @@ const crearProfesor = async (req, res) => {
 const actualizarProfesor = async (req, res) => {
     try {
         const { id } = req.params;
-        const { nombre, apellido, email, password, descripcion, precio_hora, modalidad, ubicacion, foto_url, materias } = req.body;
+        const { nombre, apellido, email, password, descripcion, precio_hora, modalidad, ubicacion, foto_url, materias, formacion, tiene_experiencia, detalle_experiencia } = req.body;
         
         // validacion: si ingresan un precio, que no sea negativo
         if (precio_hora !== undefined && precio_hora < 0) {
@@ -202,7 +269,10 @@ const actualizarProfesor = async (req, res) => {
             precio_hora: precio_hora || profesor.precio_hora,
             modalidad: modalidad || profesor.modalidad,
             ubicacion: ubicacion || profesor.ubicacion,
-            foto_url: foto_url || profesor.foto_url
+            foto_url: foto_url || profesor.foto_url,
+            formacion: formacion !== undefined ? formacion : profesor.formacion,
+            tiene_experiencia: tiene_experiencia !== undefined ? tiene_experiencia : profesor.tiene_experiencia,
+            detalle_experiencia: detalle_experiencia !== undefined ? detalle_experiencia : profesor.detalle_experiencia
         });
         
         if (materias && Array.isArray(materias)) {
@@ -219,6 +289,9 @@ const actualizarProfesor = async (req, res) => {
         res.status(200).json({ mensaje: 'Profesor actualizado correctamente' });
     } catch (error) {
         console.error('Error al actualizar profesor:', error);
+        if (error.name === 'SequelizeUniqueConstraintError') {
+            return res.status(409).json({ mensaje: 'El email ya está registrado' });
+        }
         res.status(500).json({ mensaje: 'Error interno al actualizar el profesor' });
     }
 };

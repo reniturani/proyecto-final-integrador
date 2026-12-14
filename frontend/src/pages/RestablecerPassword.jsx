@@ -1,5 +1,6 @@
 
 import { useState } from 'react'
+import { apiFetch } from '../services/api'
 
 function RestablecerPassword({ onNavegar, tokenRecuperacion }) {
   const [token, setToken] = useState(tokenRecuperacion || '')
@@ -28,68 +29,26 @@ function RestablecerPassword({ onNavegar, tokenRecuperacion }) {
     setCargando(true)
 
     try {
-      // Restablecimiento local para cuentas demo (no llaman a render)
-if (token.startsWith('demo-')) { 
-    const recuperacionDemo = JSON.parse(
-        localStorage.getItem('recuperacionDemo') || 'null'
-    )
+      const datos = await apiFetch('/api/auth/reset-password', {
+        method: 'POST',
+        body: JSON.stringify({
+          token: token.trim(),
+          nuevaPassword
+        })
+      })
 
-    // Comprobar si el token venció
-if (!recuperacionDemo.expiraEn || Date.now() > recuperacionDemo.expiraEn) {
-    localStorage.removeItem('recuperacionDemo')
+      setMensaje(datos.mensaje || 'Contraseña actualizada correctamente')
 
-    throw new Error('El código de recuperación venció. Solicitá uno nuevo.')
-}
-
-    // Guardar la nueva contraseña para esa cuenta demo
-    localStorage.setItem(
-        `passwordDemo_${recuperacionDemo.email}`,
-        nuevaPassword
-    )
-
-    // El código se utiliza una sola vez
-    localStorage.removeItem('recuperacionDemo')
-
-    setMensaje('¡Tu contraseña se actualizó correctamente! Ya podés iniciar sesión con tu nueva contraseña.')
-    setTimeout(() => {
-    onNavegar('Login')
-    }, 2500)
-    setToken('')
-    setNuevaPassword('')
-    setConfirmarPassword('')
-    return
-}
-      const respuesta = await fetch(
-        `${import.meta.env.VITE_API_URL}/api/auth/reset-password`,
-        {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json'
-          },
-          body: JSON.stringify({
-            token,
-            nuevaPassword
-          })
-        }
-      )
-
-      const datos = await respuesta.json()
-
-      if (!respuesta.ok) {
-        throw new Error(datos.mensaje || 'Error al cambiar la contraseña')
-      }
-
-      setMensaje(datos.mensaje)
-      setTimeout(() => {
-      onNavegar('Login')
-    }, 2500)
-    
       setToken('')
       setNuevaPassword('')
       setConfirmarPassword('')
 
+      setTimeout(() => {
+        onNavegar('Login')
+      }, 2500)
+
     } catch (err) {
-      setError(err.message)
+      setError(err.message || 'Error al cambiar la contraseña')
     } finally {
       setCargando(false)
     }
@@ -101,9 +60,11 @@ if (!recuperacionDemo.expiraEn || Date.now() > recuperacionDemo.expiraEn) {
         Nueva <span className="highlight">contraseña</span>
       </h1>
 
-      <form className="formulario" 
-      onSubmit={handleSubmit}
-      autoComplete = "off">
+      <form
+        className="formulario"
+        onSubmit={handleSubmit}
+        autoComplete="off"
+      >
         <p>
           Ingresá el token que recibiste y elegí tu nueva contraseña.
         </p>
@@ -133,21 +94,26 @@ if (!recuperacionDemo.expiraEn || Date.now() > recuperacionDemo.expiraEn) {
         )}
 
         <div className="input-group">
-          <label>Token de recuperación</label>
+          <label htmlFor="token-recuperacion">
+            Token de recuperación
+          </label>
           <input
+            id="token-recuperacion"
             type="text"
             placeholder="Pegá tu token"
             value={token}
             onChange={(e) => setToken(e.target.value)}
             autoComplete="off"
             required
-
           />
         </div>
 
         <div className="input-group">
-          <label>Nueva contraseña</label>
+          <label htmlFor="nueva-password">
+            Nueva contraseña
+          </label>
           <input
+            id="nueva-password"
             type="password"
             placeholder="Mínimo 8 caracteres"
             value={nuevaPassword}
@@ -159,8 +125,11 @@ if (!recuperacionDemo.expiraEn || Date.now() > recuperacionDemo.expiraEn) {
         </div>
 
         <div className="input-group">
-          <label>Confirmar contraseña</label>
+          <label htmlFor="confirmar-password">
+            Confirmar contraseña
+          </label>
           <input
+            id="confirmar-password"
             type="password"
             placeholder="Repetí tu contraseña"
             value={confirmarPassword}
@@ -173,7 +142,7 @@ if (!recuperacionDemo.expiraEn || Date.now() > recuperacionDemo.expiraEn) {
         <button
           type="submit"
           className="btn-primario"
-          disabled={cargando}
+          disabled={cargando || Boolean(mensaje)}
         >
           {cargando ? 'Actualizando...' : 'Cambiar contraseña'}
         </button>

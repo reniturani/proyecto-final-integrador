@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { obtenerMaterias } from "../services/materias";
+import { actualizarProfesor } from "../services/profesores";
 
 function PerfilProfesor({ perfilInicial, actualizarPerfil }) {
   const [editando, setEditando] = useState(false);
@@ -36,7 +37,7 @@ function PerfilProfesor({ perfilInicial, actualizarPerfil }) {
           .filter((id) => Number.isFinite(id) && id > 0),
 
     modalidad: perfilInicial?.modalidad || "",
-    presentacion: perfilInicial?.presentacion || "",
+    presentacion: perfilInicial?.presentacion || perfilInicial?.descripcion || "",
 
     formacion: perfilInicial?.formacion || {
       universitario: {
@@ -126,7 +127,7 @@ function PerfilProfesor({ perfilInicial, actualizarPerfil }) {
       },
     }));
   };
-  const guardarCambios = (e) => {
+  const guardarCambios = async (e) => {
     e.preventDefault();
     // Validar nombre y apellido
 const nombre = formulario.nombre.trim()
@@ -166,7 +167,7 @@ if (!validarNombre(nombre) || !validarNombre(apellido)) {
 const email = formulario.email.trim().toLowerCase()
 
 if (
-    perfilInicial?.id_profesor === 13 &&
+    perfilInicial?.email === 'profesor.prueba@profy.com' &&
     email !== 'profesor.prueba@profy.com'
 ) {
     setMensaje('El correo de la cuenta de demostración no se puede modificar.')
@@ -221,7 +222,11 @@ const palabrasPresentacion =
     presentacion.match(/[a-záéíóúüñ]+/gi) || []
 
 const conectoresCortos = ['a', 'y', 'o', 'e', 'u']
-const abreviaturasPermitidas = ['sql', 'html', 'css', 'pc', 'etc']
+const abreviaturasPermitidas = [
+    'sql', 'mysql', 'html', 'css', 'js', 'ts', 'php',
+    'db', 'xml', 'http', 'https', 'jwt', 'orm', 'mvc',
+    'tdd', 'bdd', 'ux', 'ui', 'pc', 'etc'
+]
 
 const palabrasInvalidas = palabrasPresentacion.filter(palabra => {
     const palabraNormalizada = palabra.toLowerCase()
@@ -342,11 +347,18 @@ for (const tipo of tiposFormacion) {
     }
 
     const formatearNombre = (texto) =>
-    texto.trim().toLowerCase().replace(/\b\p{L}/gu, letra =>
-        letra.toUpperCase()
-    )
+        texto.trim().toLowerCase().replace(/(^|[\s'-])(\p{L})/gu, (_, separador, letra) =>
+            separador + letra.toUpperCase()
+        )
 
-    const nuevosDatos = {
+    const profesorId = perfilInicial?.id_profesor
+
+if (!profesorId) {
+    setMensaje('No se pudo identificar tu cuenta. Iniciá sesión nuevamente.')
+    return
+}
+
+const nuevosDatos = {
     ...perfilInicial,
     ...formulario,
     nombre: formatearNombre(formulario.nombre),
@@ -354,14 +366,34 @@ for (const tipo of tiposFormacion) {
     email: formulario.email.trim().toLowerCase()
 }
 
-setPerfil(nuevosDatos)
-setFormulario(nuevosDatos)
-actualizarPerfil(nuevosDatos)
-setEditando(false)
-setMensaje("¡Tu perfil docente se actualizó correctamente!");
+try {
+    const respuesta = await actualizarProfesor(profesorId, {
+    nombre: nuevosDatos.nombre,
+    apellido: nuevosDatos.apellido,
+    email: nuevosDatos.email,
+    descripcion: nuevosDatos.presentacion.trim(),
+    modalidad: nuevosDatos.modalidad,
+    materias: nuevosDatos.materias.map(Number),
+    formacion: nuevosDatos.formacion,
+    tiene_experiencia: nuevosDatos.tieneExperiencia,
+    detalle_experiencia: nuevosDatos.tieneExperiencia
+        ? nuevosDatos.detalleExperiencia.trim()
+        : ''
+})
 
-setTimeout(() => setMensaje(""), 3000);
-  };
+    setPerfil(nuevosDatos)
+    setFormulario(nuevosDatos)
+    actualizarPerfil(nuevosDatos)
+    setEditando(false)
+    setMensaje(respuesta.mensaje || '¡Tu perfil docente se actualizó correctamente!')
+
+    setTimeout(() => setMensaje(''), 3000)
+
+} catch (error) {
+    setMensaje(error.message || 'No se pudieron guardar los cambios.')
+}
+
+};
 
   const cancelarEdicion = () => {
     setFormulario({ ...perfil });
@@ -458,7 +490,7 @@ setTimeout(() => setMensaje(""), 3000);
                   type="email"
                   value={formulario.email}
                   onChange={manejarCambio}
-                  disabled={!editando || perfilInicial?.id_profesor === 13 }
+                  disabled={!editando || perfilInicial?.email === 'profesor.prueba@profy.com'}
                   required
                 />
               </div>
@@ -544,7 +576,12 @@ setTimeout(() => setMensaje(""), 3000);
                   placeholder="Contanos sobre tu forma de enseñar."
                   required
                 />
-              </div>
+              {editando && (
+              <small>
+                {formulario.presentacion.trim().length} / 500 caracteres (mínimo 30)
+              </small>
+            )}
+          </div>
 
               <div className="registro-campo perfil-campo-completo">
                 <h3>Formación académica</h3>
@@ -754,11 +791,6 @@ setTimeout(() => setMensaje(""), 3000);
             )}
           </form>
         </section>
-
-        <p className="perfil-nota">
-          Los datos son temporales: por ahora, los cambios no se guardan
-          permanentemente ni están asociados a una cuenta real.
-        </p>
       </div>
     </div>
   );

@@ -1,16 +1,18 @@
 import { useEffect, useState } from 'react'
 import { obtenerMaterias } from '../services/materias'
+import { actualizarEstudiante } from '../services/estudiantes'
+import {
+    validarNombre,
+    validarEmailEstudiante,
+    validarPresentacionEstudiante,
+    formatearNombre
+} from '../utils/validacionesEstudiantes'
+
 
 function MiPerfil({ perfilInicial, actualizarPerfil }) {
   const [editando, setEditando] = useState(false)
   const [mensaje, setMensaje] = useState('')
 
-  const formatearNombre = (texto) => {
-    return texto
-        .trim()
-        .toLowerCase()
-        .replace(/\b\p{L}/gu, (letra) => letra.toUpperCase())
-}
 
   const [perfil, setPerfil] = useState(() => ({
     nombre: perfilInicial?.nombre || '',
@@ -51,30 +53,12 @@ function MiPerfil({ perfilInicial, actualizarPerfil }) {
     }))
   }
 
-  const guardarCambios = (e) => {
+  const guardarCambios = async (e) => {
     e.preventDefault()
 
     // Validar nombre y apellido
 const nombre = formulario.nombre.trim()
 const apellido = formulario.apellido.trim()
-
-const validarNombre = (texto) => {
-    const valor = texto.trim()
-    const compacto = valor.replace(/[\s'-]/g, '').toLowerCase()
-
-    const datosInvalidos = [
-        'aa', 'abc', 'asdf', 'qwerty',
-        'test', 'nombre', 'apellido', 'usuario', 'admin'
-    ]
-
-    return (
-        valor.length >= 2 &&
-        valor.length <= 40 &&
-        /^[\p{L}]+(?:[ '-][\p{L}]+)*$/u.test(valor) &&
-        !datosInvalidos.includes(compacto) &&
-        !/(.)\1{2,}/i.test(compacto)
-    )
-}
 
 if (!validarNombre(nombre) || !validarNombre(apellido)) {
     setMensaje('El nombre y apellido no son válidos.')
@@ -82,99 +66,23 @@ if (!validarNombre(nombre) || !validarNombre(apellido)) {
 }
 
 // Validar email
-const email = formulario.email.trim().toLowerCase()
+  const errorEmail = validarEmailEstudiante(formulario.email, perfilInicial)
 
-if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
-    setMensaje('Ingresá un correo electrónico válido.')
-    return
-}
+  if (errorEmail) {
+      setMensaje(errorEmail)
+      return
+  }
 
-// Proteger el correo de la cuenta de demostración
-if (
-    perfilInicial?.id_estudiante === 13 &&
-    email !== 'estudiante.prueba@profy.com'
-) {
-    setMensaje('El correo de la cuenta de demostración no se puede modificar.')
-    return
-}
+  const email = formulario.email.trim().toLowerCase()
+
 
   // Validar presentación del estudiante
-const presentacion = formulario.presentacion.trim()
-const textoPresentacion = presentacion.toLowerCase()
+  const errorPresentacion = validarPresentacionEstudiante(
+      formulario.presentacion
+  )
 
-const expresionesProfesor = [
-    'soy profesor',
-    'soy profesora',
-    'soy docente',
-    'soy tutor',
-    'soy tutora',
-    'doy clases',
-    'dicto clases',
-    'enseño',
-    'mi metodología de enseñanza',
-    'mi experiencia docente',
-    'experiencia como profesor',
-    'experiencia como profesora',
-    'mis alumnos',
-    'mis estudiantes'
-]
-
-if (expresionesProfesor.some(expresion =>
-    textoPresentacion.includes(expresion)
-)) {
-    setMensaje('La presentación debe describir tu perfil como estudiante, tus intereses y tus objetivos de aprendizaje.')
-    return
-}
-
-if (presentacion.length < 30) {
-    setMensaje('La presentación debe tener al menos 30 caracteres.')
-    return
-}
-
-if (presentacion.length > 500) {
-    setMensaje('La presentación no puede superar los 500 caracteres.')
-    return
-}
-
-if (!/[a-zA-ZáéíóúÁÉÍÓÚñÑ]/.test(presentacion)) {
-    setMensaje('La presentación debe contener texto válido.')
-    return
-}
-
-if (/(.)\1{5,}/i.test(presentacion.replace(/\s/g, ''))) {
-    setMensaje('La presentación contiene demasiados caracteres repetidos.')
-    return
-}
-// Evitar presentaciones con texto sin sentido
-const palabrasPresentacion =
-    presentacion.match(/[a-záéíóúüñ]+/gi) || []
-
-const conectoresCortos = ['a', 'y', 'o', 'e', 'u']
-
-const abreviaturasPermitidas = ['sql', 'html', 'css', 'pc', 'etc']
-
-const palabrasInvalidas = palabrasPresentacion.filter(palabra => {
-    const palabraNormalizada = palabra.toLowerCase()
-
-    // Permitir conectores cortos
-    if (conectoresCortos.includes(palabraNormalizada)) {
-        return false
-    }
-
-    const sinVocal = !/[aeiouáéíóúü]/i.test(palabra)
-
-    const consonantesExcesivas =
-        /[bcdfghjklmnñpqrstvwxyz]{5,}/i.test(palabra)
-
-    return (
-        palabra.length === 1 ||
-        (sinVocal && !abreviaturasPermitidas.includes(palabraNormalizada)) ||
-        consonantesExcesivas
-    )
-})
-
-if (palabrasPresentacion.length < 5 || palabrasInvalidas.length > 0) {
-    setMensaje('La presentación debe contener al menos 5 palabras y estar redactada con texto comprensible.')
+if (errorPresentacion) {
+    setMensaje(errorPresentacion)
     return
 }
 
@@ -212,19 +120,44 @@ if (materiasInvalidas) {
     return
 }
     const nuevosDatos = {
-        ...formulario,
-        nombre: formatearNombre(formulario.nombre),
-        apellido: formatearNombre(formulario.apellido)
+    ...formulario,
+    nombre: formatearNombre(nombre),
+    apellido: formatearNombre(apellido),
+    email
+}
+
+const estudianteId = perfilInicial?.id_estudiante
+
+if (!estudianteId) {
+    setMensaje('No se pudo identificar tu cuenta. Iniciá sesión nuevamente.')
+    return
+}
+
+try {
+    const respuesta = await actualizarEstudiante(estudianteId, {
+    nombre: nuevosDatos.nombre,
+    apellido: nuevosDatos.apellido,
+    email: nuevosDatos.email,
+    presentacion: nuevosDatos.presentacion.trim(),
+    materias: nuevosDatos.materias.map(Number)
+})
+
+    const datosActualizados = {
+        ...nuevosDatos,
+        ...(respuesta.datos || {})
     }
 
-    setPerfil(nuevosDatos)
-    setFormulario(nuevosDatos)
-    actualizarPerfil(nuevosDatos)
+    setPerfil(datosActualizados)
+    setFormulario(datosActualizados)
+    actualizarPerfil(datosActualizados)
 
     setEditando(false)
-    setMensaje('¡Tu perfil se actualizó correctamente!')
+    setMensaje(respuesta.mensaje || '¡Perfil actualizado correctamente!')
 
-    setTimeout(() => setMensaje(''), 3000)
+} catch (error) {
+    setMensaje(error.message || 'No se pudieron guardar los cambios.')
+}
+
 }
 
   const cancelarEdicion = () => {

@@ -6,7 +6,7 @@ const opciones = [
     { nombre: 'Profesores', ruta: '/profesores', requiereAdmin: true },
     { nombre: 'Materias', ruta: '/materias', requiereAdmin: true },
     { nombre: 'Estudiantes', ruta: '/estudiantes', requiereAdmin: true },
-    { nombre: 'Dashboard', ruta: '/dashboard', requiereAdmin: true },
+    { nombre: 'Estadísticas', ruta: '/estadisticas', requiereAdmin: true },
 ]
 
 function Navbar({ onNavegar, menuAbierto, setMenuAbierto }) {
@@ -33,6 +33,7 @@ function Navbar({ onNavegar, menuAbierto, setMenuAbierto }) {
     // limpia los datos del usuario en el navegador
     localStorage.removeItem('token')
     localStorage.removeItem('usuarioRol')
+    localStorage.removeItem('usuarioId')
     
     // cierra el menu si estaba abierto y lo manda a la bienvenida
     setMenuAbierto(false)

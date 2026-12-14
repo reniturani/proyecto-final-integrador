@@ -1,5 +1,14 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { obtenerMaterias } from '../services/materias'
+import { crearEstudiante } from '../services/estudiantes'
+import ReCAPTCHA from 'react-google-recaptcha'
+import {
+    validarNombre,
+    validarPresentacionEstudiante,
+    validarPasswordRegistro,
+    formatearNombre
+} from '../utils/validacionesEstudiantes'
+
 
 function RegistroEstudiante({ onNavegar }) {
   const [formulario, setFormulario] = useState({
@@ -11,12 +20,6 @@ function RegistroEstudiante({ onNavegar }) {
     materias:[],
     presentacion: '',
   })
-  const formatearNombre = (texto) => {
-  return texto
-    .trim()
-    .toLowerCase()
-    .replace(/\b\p{L}/gu, (letra) => letra.toUpperCase())
-}
   
 
   const [materiasDisponibles, setMateriasDisponibles] = useState([])
@@ -40,6 +43,9 @@ useEffect(() => {
 
   const [error, setError] = useState('')
   const [mensaje, setMensaje] = useState('')
+  const [cargando, setCargando] = useState(false)
+  const captchaRef = useRef(null)
+  const [captchaToken, setCaptchaToken] = useState(null)
 
   const manejarCambio = (e) => {
     const { name, value } = e.target
@@ -50,145 +56,80 @@ useEffect(() => {
     }))
   }
 
-  const manejarEnvio = (e) => {
+  const manejarEnvio = async (e) => {
     e.preventDefault()
     setError('')
     setMensaje('')
-    // Validar nombre y apellido
-const nombre = formulario.nombre.trim()
-const apellido = formulario.apellido.trim()
+    if (!captchaToken) {
+    setError('Por favor, completá la verificación reCAPTCHA.')
+    return
+}
 
-const validarNombre = (texto) => {
-    const valor = texto.trim()
-    const compacto = valor.replace(/[\s'-]/g, '').toLowerCase()
+    const nombre = formulario.nombre.trim()
+    const apellido = formulario.apellido.trim()
 
-    const datosInvalidos = [
-        'aa', 'abc', 'asdf', 'qwerty',
-        'test', 'nombre', 'apellido', 'usuario', 'admin'
-    ]
+    if (!validarNombre(nombre) || !validarNombre(apellido)) {
+    setError('El nombre y apellido no son válidos.')
+    return
+}
 
-    return (
-        valor.length >= 2 &&
-        valor.length <= 40 &&
-        /^[\p{L}]+(?:[ '-][\p{L}]+)*$/u.test(valor) &&
-        !datosInvalidos.includes(compacto) &&
-        !/(.)\1{2,}/i.test(compacto)
+      const errorPresentacion = validarPresentacionEstudiante(
+      formulario.presentacion
     )
-}
 
-if (!validarNombre(nombre) || !validarNombre(apellido)) {
-    setError('El nombre y apellido no son válidos. Ingresá datos reales utilizando solamente letras.')
-    return
-}
-
-
-  if (formulario.materias.length === 0) {
-    setError('Tenés que seleccionar al menos una materia que te interese aprender.')
-    return
-}
-
-  const presentacion = formulario.presentacion.trim()
-
-  const textoPresentacion = presentacion.toLowerCase()
-
-  const expresionesProfesor = [
-    'soy profesor',
-    'soy profesora',
-    'soy docente',
-    'soy tutor',
-    'soy tutora',
-    'doy clases',
-    'dicto clases',
-    'enseño',
-    'mi metodología de enseñanza',
-    'mi experiencia docente',
-    'experiencia como profesor',
-    'experiencia como profesora',
-    'mis alumnos',
-    'mis estudiantes'
-  ]
-
-if (expresionesProfesor.some(expresion => textoPresentacion.includes(expresion))) {
-    setError('La presentación debe describir tu perfil como estudiante, tus intereses y tus objetivos de aprendizaje.')
-    return
-}
-
-if (presentacion.length < 30) {
-    setError('La presentación debe tener al menos 30 caracteres.')
-    return
-}
-
-if (presentacion.length > 500) {
-    setError('La presentación no puede superar los 500 caracteres.')
-    return
-}
-
-if (!/[a-zA-ZáéíóúÁÉÍÓÚñÑ]/.test(presentacion)) {
-    setError('La presentación debe contener texto válido.')
-    return
-}
-
-if (/(.)\1{5,}/i.test(presentacion.replace(/\s/g, ''))) {
-    setError('La presentación contiene demasiados caracteres repetidos.')
-    return
-}
-// Evitar presentaciones con texto sin sentido
-const palabrasPresentacion =
-    presentacion.match(/[a-záéíóúüñ]+/gi) || []
-
-const conectoresCortos = ['a', 'y', 'o', 'e', 'u']
-const abreviaturasPermitidas = ['sql', 'html', 'css', 'pc', 'etc']
-
-const palabrasInvalidas = palabrasPresentacion.filter(palabra => {
-    const palabraNormalizada = palabra.toLowerCase()
-
-    // Permitir conectores cortos
-    if (conectoresCortos.includes(palabraNormalizada)) {
-        return false
+    if (errorPresentacion) {
+        setError(errorPresentacion)
+        return
     }
-
-    const sinVocal = !/[aeiouáéíóúü]/i.test(palabra)
-
-    const consonantesExcesivas =
-        /[bcdfghjklmnñpqrstvwxyz]{5,}/i.test(palabra)
-
-    return (
-        palabra.length === 1 ||
-        (sinVocal && !abreviaturasPermitidas.includes(palabraNormalizada)) ||
-        consonantesExcesivas
+  
+      const errorPassword = validarPasswordRegistro(
+        formulario.password,
+        formulario.confirmarPassword
     )
-})
 
-if (palabrasPresentacion.length < 5 || palabrasInvalidas.length > 0) {
-    setError('La presentación debe contener al menos 5 palabras y estar redactada con texto comprensible.')
-    return
+      if (errorPassword) {
+        setError(errorPassword)
+        return
+    }
+
+    setCargando(true)
+
+    try {
+        const respuesta = await crearEstudiante({
+            nombre: formatearNombre(nombre),
+            apellido: formatearNombre(apellido),
+            email: formulario.email.trim().toLowerCase(),
+            password: formulario.password,
+            materias: formulario.materias,
+            presentacion: formulario.presentacion.trim(),
+            recaptchaToken: captchaToken,
+        })
+
+        setMensaje(
+            respuesta.mensaje + '. Ya podés iniciar sesión.'
+        )
+
+        setFormulario({
+            nombre: '',
+            apellido: '',
+            email: '',
+            password: '',
+            confirmarPassword: '',
+            materias: [],
+            presentacion: ''
+        })
+        setCaptchaToken(null)
+        captchaRef.current?.reset()
+
+    } catch (error) {
+        setError(error.message || 'No se pudo registrar el estudiante.')
+
+        setCaptchaToken(null)
+        captchaRef.current?.reset()
+    } finally {
+        setCargando(false)
+    }
 }
-
-    if (formulario.password.length < 8) {
-      setError('La contraseña debe tener al menos 8 caracteres.')
-      return
-    }
-
-    if (formulario.password !== formulario.confirmarPassword) {
-      setError('Las contraseñas no coinciden.')
-      return
-    }
-
-    // Compartimos los datos del estudiante con App.jsx.
-    // No enviamos la contraseña al perfil.
-    
-    localStorage.setItem('usuarioRol', 'estudiante')
-    
-    onNavegar('Mi perfil', {
-    nombre: formatearNombre(formulario.nombre),
-    apellido: formatearNombre(formulario.apellido),
-    email: formulario.email.trim().toLowerCase(),
-    materias: formulario.materias,
-    presentacion: formulario.presentacion.trim(),
-    rol: 'estudiante'
-})
-  }
-
   return (
     <div className="registro-pagina">
       <div className="registro-tarjeta registro-tarjeta-profesor">
@@ -328,12 +269,25 @@ if (palabrasPresentacion.length < 5 || palabrasInvalidas.length > 0) {
               {mensaje}
             </p>
           )}
+          <div style={{
+            display: 'flex',
+            justifyContent: 'center',
+            marginTop: '20px'
+          }}>
+            <ReCAPTCHA
+                ref={captchaRef}
+                sitekey={import.meta.env.VITE_RECAPTCHA_SITE_KEY}
+                onChange={(token) => setCaptchaToken(token)}
+                onExpired={() => setCaptchaToken(null)}
+            />
+          </div>
 
           <button
             type="submit"
             className="btn-primario registro-boton"
+            disabled={cargando}
           >
-            Crear cuenta
+            {cargando ? 'Registrando...' : 'Crear cuenta'}
           </button>
 
           <p className="registro-pie">
