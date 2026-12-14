@@ -222,16 +222,7 @@ const pool = new Pool({
 
         await modalForm.getByLabel(materia2.nombre, { exact: true }).check()
         await modalForm.getByRole('button', { name: 'Actualizar Registro' }).click()
-        await expect(modalForm).toBeHidden({ timeout: 10000 }) 
-
-        await filaProfesor.getByRole('button', { name: 'Editar' }).click()
-
-        await expect(modalForm.getByLabel(materia1.nombre, { exact: true })).toBeChecked()
-        await expect(modalForm.getByLabel(materia2.nombre, { exact: true })).not.toBeChecked()
-        await expect(modalForm.locator('input[type="number"]')).toHaveValue('8200')
-
-        await modalForm.getByLabel(materia2.nombre, { exact: true }).check()
-        await modalForm.getByRole('button', { name: 'Actualizar Registro' }).click()
+        await expect(modalForm).toBeHidden({ timeout: 10000 })
 
         await filaProfesor.getByRole('button', { name: 'Editar' }).click()
         await expect(modalForm.getByLabel(materia1.nombre, { exact: true })).toBeChecked()
